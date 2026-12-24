@@ -1,0 +1,65 @@
+# Emoji Picker v5
+
+A lightweight, private Windows tray emoji picker built with .NET 11 and WPF. Open it with `Win + .`, type to search, and press Enter to insert an emoji without losing focus in the app you are using.
+
+- No accounts, ads, telemetry, analytics or API keys.
+- Settings, favorites, recents and themes stay on your computer in `%APPDATA%\EmojiPicker`.
+- Network access is only used for emoji data/images you request, plus the optional GitHub Releases update check.
+
+## Requirements
+
+Windows 10 or Windows 11, x64. The published build is self-contained and does not require a separate .NET installation.
+
+## Build
+
+```powershell
+dotnet publish -c Release -r win-x64 --self-contained true
+```
+
+The publish output is `bin\Release\net11.0-windows\win-x64\publish\`. Launch switches `--settings` and `--onboarding` are available for testing.
+
+### Installer and portable package
+
+Install Inno Setup 7, publish the app as above, then run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build-installer.ps1
+```
+
+The script uses Inno Setup's `ISCC.exe` to compile `EmojiPicker.iss` and writes `dist\EmojiPicker-Setup-5.0.0.exe`, `dist\EmojiPicker-Portable-5.0.0.zip`, and `dist\SHA256SUMS.txt`. The installer is per-user, installs to `%LOCALAPPDATA%\Programs\Emoji Picker`, offers an optional desktop shortcut, and preserves `%APPDATA%\EmojiPicker` on uninstall. Release builds are unsigned unless a code-signing certificate is supplied separately, so Windows SmartScreen may warn.
+
+For the updater, keep the asset names `EmojiPicker-Setup-<version>.exe` and `SHA256SUMS.txt` on the GitHub Release. The updater checks the installer against SHA-256 before launching it silently with `/RelaunchAfterUpdate=1`.
+
+## Features
+
+- Searchable emoji grid with categories, favorites, recents, skin tones and variant picker.
+- Adjustable popup appearance, including real Windows blur and a Theme Editor for custom glass themes.
+- Clear-glass welcome tour with bundled original artwork and animated stars.
+- Configurable global shortcut in **Settings → Preferences → Opening the picker**. Keyboard chords, middle mouse button, Mouse 4 and Mouse 5 are supported. Mouse shortcuts always open at the pointer. **Reset to Win + .** restores the default.
+- **Settings → Preferences → Startup & resources → Show the Emoji Picker icon in the system tray** can be unchecked to keep the app running as a background process with only the shortcut. The picker's gear button opens Settings, and the same section has an explicit **Quit Emoji Picker** button.
+- **Settings → About → Updates** can check GitHub Releases manually and optionally check automatically. Updates are offered only when the published app version is newer and a verified installer asset exists; release-description edits alone do nothing. Reminder choices are stored per version.
+
+## Branding and privacy
+
+Ko-fi, GitHub and product branding are compiled into the app; no external `branding.json` overrides them. User settings never contain credentials.
+
+## Developer Labs
+
+The visual tuning tab is hidden in release builds. To show it, set this constant near the top of `SettingsWin` in `EmojiPicker.cs`:
+
+```csharp
+public const bool EnableLabs = false;
+```
+
+Change it to `true` for local design work. The tab is intentionally absent from ordinary Settings UI when false.
+
+## Assets and licenses
+
+- Inter Display Regular and SemiBold are bundled in `assets/fonts` under the SIL Open Font License 1.1. The license is in `assets/licenses/Inter-OFL.txt`. No Apple SF Pro font is included.
+- `assets/app.ico` is the full-bleed glossy orb used for the executable/desktop/program icon. `assets/tray-icon.ico` is the separate supplied blue smiley used for the system tray and window title bars. `assets/about-orb.png` renders the same orb artwork in the About panel.
+- Emoji artwork: Google Noto Emoji (Apache-2.0) and Twemoji (CC-BY 4.0).
+- Emoji keywords: Unicode CLDR (Unicode License).
+
+## Repository hygiene
+
+`bin/`, `obj/`, local settings and build logs are ignored. Release artifacts should not contain `.pdb` files, and the distribute-ready source history should not contain the earlier proprietary font.

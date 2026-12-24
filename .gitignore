@@ -1,0 +1,12 @@
+# build outputs
+bin/
+obj/
+dist/
+.vs/
+*.user
+*.suo
+
+# local / personal
+*.log
+.DS_Store
+Thumbs.db
