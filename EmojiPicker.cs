@@ -221,7 +221,7 @@ sealed class Settings
     public double labWidth { get; set; } = 560;        // temporary Labs tab: preferred Settings window width
     public double labHeight { get; set; } = 850;       // preferred height; always clamped to the monitor work area
     public bool labsUnlocked { get; set; } = false;    // hidden Labs tab unlocked by clicking the app logo 5 times within about 5 seconds
-    public string settingsStyle { get; set; } = "glass";   // glass = onboarding-style glass Settings (v5.1 default), classic = the simple basic Settings menu
+    public string settingsStyle { get; set; } = "glass";   // glass = onboarding-style glass Settings (default), classic = the simple basic Settings menu
     public double glassWidth { get; set; } = 980; public double glassHeight { get; set; } = 700;   // preferred glass Settings window size; clamped to the work area
     // temporary Layout & Glass tuning for the clear-glass onboarding (all persisted, all defaulted so old settings migrate silently)
     public int obDefaultsVersion { get; set; } = 0;   // 0 = settings created before the refined glass defaults; Normalize upgrades them once
@@ -247,7 +247,7 @@ sealed class Settings
             st.maxRecent = Math.Clamp(st.maxRecent, 5, 15);
             st.labWidth = Math.Clamp(st.labWidth, 460, 960); st.labHeight = Math.Clamp(st.labHeight, 520, 1050);
             if (st.settingsStyle != "classic") st.settingsStyle = "glass";
-            st.glassWidth = Math.Clamp(st.glassWidth, 720, 1240); st.glassHeight = Math.Clamp(st.glassHeight, 540, 920);
+            st.glassWidth = Math.Clamp(st.glassWidth, 760, 1240); st.glassHeight = Math.Clamp(st.glassHeight, 540, 920);
             if (st.obStyle != "classic") st.obStyle = "glass"; if (st.obEngine != "clear" && st.obEngine != "aurora") st.obEngine = "blur";
             if (st.obDefaultsVersion < 2) { st.obDefaultsVersion = 2; st.obWidth = 900; st.obHeight = 500; st.obCorner = 7; st.obGloss = 0.20; st.obRim = 0.0; }   // new clear-glass defaults replace the first experimental values once
             if (st.obDefaultsVersion < 3) { st.obDefaultsVersion = 3; st.obStarAmount = 120; st.obStarSize = 20; st.obStarSpeed = 1.13; st.obStarTwinkle = 0.94; st.obStarTurbulence = 1.0; }   // denser, larger drifting starfield with turbulence
@@ -271,7 +271,7 @@ sealed class Settings
 sealed class Branding   // compiled, tamper-resistant product links: no external file is read for branding
 {
     public string appName { get; set; } = "Emoji Picker";
-    public string kofiUrl { get; set; } = "https://ko-fi.com/babanpic";
+    public string kofiUrl { get; set; } = "https://ko-fi.com/yahyasdraven";
     public string githubUrl { get; set; } = "https://github.com/yahyasdraven/emoji-picker";
     public string websiteUrl { get; set; } = "";
     public string supportText { get; set; } = "Enjoying the app? You can support its development.";
@@ -1641,15 +1641,15 @@ sealed class SettingsWin : Window
 
         void Row(StackPanel stack, string label, UIElement c)
         {
-            var g = new Grid { Margin = new Thickness(0, glass ? 5 : 4, 0, glass ? 5 : 4) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(glass ? 132 : 150) }); g.ColumnDefinitions.Add(new ColumnDefinition());
+            var g = new Grid { Margin = new Thickness(0, glass ? 3 : 4, 0, glass ? 3 : 4) }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(glass ? 128 : 150) }); g.ColumnDefinitions.Add(new ColumnDefinition());
             var t = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap }; Grid.SetColumn(c, 1); g.Children.Add(t); g.Children.Add(c); stack.Children.Add(g);
         }
         void Head(StackPanel stack, string t)
         {
-            if (glass) stack.Children.Add(new PearlText(t, 20, s, false, true) { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-6.8, -5, -6.8, -8) });
+            if (glass) stack.Children.Add(new PearlText(t, 19, s, false, true) { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-6.5, -6, -6.5, -9) });
             else stack.Children.Add(new TextBlock { Text = t, FontWeight = FontWeights.SemiBold, FontSize = 13.5, Margin = new Thickness(0, 10, 0, 2) });
         }
-        void Note(StackPanel stack, string text) => stack.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Opacity = glass ? 0.78 : 0.68, Margin = new Thickness(0, 1, 0, 4), FontSize = 12 });
+        void Note(StackPanel stack, string text) => stack.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Opacity = glass ? 0.82 : 0.68, Margin = new Thickness(0, 0, 0, 2), FontSize = 12 });
         StackPanel Group() => new();
         TabItem AddTab(string header, UIElement content)
         {
@@ -1670,26 +1670,32 @@ sealed class SettingsWin : Window
         }
         CheckBox Chk(string text, bool cur, Action<bool> set, bool reload = false)
         {
-            var cb = new CheckBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = cur, Margin = new Thickness(0, 3, 0, 3) };
+            var cb = new CheckBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = cur, Margin = new Thickness(0, glass ? 2 : 3, 0, glass ? 2 : 3) };
             System.Windows.Automation.AutomationProperties.SetName(cb, text);
             cb.Click += (_, _) => { if (loading) return; set(cb.IsChecked == true); Changed(reload); }; StyleCheck(cb); return cb;
         }
         Button Btn(string text, Action a)
         {
-            if (glass) return new GlassButton(text, a) { Margin = new Thickness(0, 0, 7, 4) };
+            if (glass) return new GlassButton(text, a) { Margin = new Thickness(0, 0, 6, 3) };
             var b = new Button { Content = text, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 7, 0) }; b.Click += (_, _) => a(); return b;
         }
         UIElement Exp(string header, StackPanel content, bool expanded = false)
         {
-            if (glass) { var sec = new StackPanel(); sec.Children.Add(new PearlText(header, 20, s, false, true) { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-6.8, -5, -6.8, -8) }); sec.Children.Add(content); return sec; }
+            if (glass) { var sec = new StackPanel(); sec.Children.Add(new PearlText(header, 19, s, false, true) { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-6.5, -6, -6.5, -9) }); sec.Children.Add(content); return sec; }
             return new Expander { Header = header, Content = content, IsExpanded = expanded, Margin = new Thickness(0, 2, 0, 2), Padding = new Thickness(0) };
         }
-        Border GlassCard(UIElement content) => new()
+        Border GlassCard(UIElement content)
         {
-            Child = content, Padding = new Thickness(22, 16, 22, 18), CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(0x2B, 255, 255, 255)),
-            Background = new LinearGradientBrush(Color.FromArgb(0x74, 13, 23, 41), Color.FromArgb(0x4C, 5, 11, 24), 105),
-            Effect = new DropShadowEffect { Color = Color.FromRgb(0, 4, 14), BlurRadius = 28, ShadowDepth = 9, Direction = 270, Opacity = 0.30 }, Margin = new Thickness(0, 0, 0, 16)
-        };
+            // Same dark-veil card recipe as the onboarding step cards: dark blue tint whose alpha follows Milk opacity,
+            // no bright rim, a soft drop shadow, and only 7px corners. Darkness alone separates the categories.
+            byte ta = (byte)Math.Clamp(48 + s.obMilk * 70, 0, 110), tb = (byte)Math.Clamp(28 + s.obMilk * 45, 0, 80); Color tc = Color.FromRgb(9, 16, 34);
+            return new Border
+            {
+                Child = content, Padding = new Thickness(16, 10, 16, 14), CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(0), BorderBrush = Brushes.Transparent,
+                Background = new LinearGradientBrush(Color.FromArgb(ta, tc.R, tc.G, tc.B), Color.FromArgb(tb, tc.R, tc.G, tc.B), 105),
+                Effect = new DropShadowEffect { Color = Color.FromRgb(0, 5, 20), BlurRadius = 38, ShadowDepth = 12, Direction = 270, Opacity = 0.18 + s.obShadow * 0.44 }, Margin = new Thickness(0, 0, 0, 10)
+            };
+        }
         FrameworkElement Compose(UIElement[] left, UIElement[]? right = null)
         {
             if (!glass)
@@ -1700,7 +1706,7 @@ sealed class SettingsWin : Window
             var grid = new Grid();
             if (right == null || right.Length == 0) { grid.Children.Add(Col(left)); return grid; }
             grid.ColumnDefinitions.Add(new ColumnDefinition()); grid.ColumnDefinitions.Add(new ColumnDefinition());
-            var l = Col(left); l.Margin = new Thickness(0, 0, 8, 0); var r = Col(right); r.Margin = new Thickness(8, 0, 0, 0);
+            var l = Col(left); l.Margin = new Thickness(0, 0, 6, 0); var r = Col(right); r.Margin = new Thickness(6, 0, 0, 0);
             Grid.SetColumn(l, 0); Grid.SetColumn(r, 1); grid.Children.Add(l); grid.Children.Add(r); return grid;
         }
         Grid TwoCols(IEnumerable<FrameworkElement> items)
@@ -1724,6 +1730,12 @@ sealed class SettingsWin : Window
         Head(apLook, "Theme & glass");
         FillThemes(); themeBox.SelectionChanged += (_, _) => { if (loading || themeBox.SelectedItem == null) return; s.theme = (string)themeBox.SelectedItem; Changed(false); };
         Row(apLook, "Theme", themeBox);
+        Row(apLook, "Settings theme", Combo(new[] { "Glass · onboarding style", "Classic · simple menu" }, new[] { "glass", "classic" }, s.settingsStyle, v =>
+        {
+            if (s.settingsStyle == v) return;
+            s.settingsStyle = v; s.Save();
+            Dispatcher.BeginInvoke(new Action(() => { try { Close(); } catch { } Program.OpenSettings(); }));
+        }));
         engineBox = Combo(new[] { "Theme default", "Real blur · Acrylic", "Real blur · Classic (Aero)", "Fake glass (smooth corners)" }, new[] { "theme", "acrylic", "blur", "fake" }, s.engine, v => s.engine = v);
         Row(apLook, "Glass engine", engineBox);
         Row(apLook, "Corner radius", Slide(0, 28, s.corner, v => s.corner = v, " px"));
@@ -1741,15 +1753,15 @@ sealed class SettingsWin : Window
         Note(apEmoji, "Want your own look? The Theme Editor tab is a live studio for colours, gradients and glass.");
         var gTone = Group();
         Row(gTone, "Default skin tone", Combo(Store.ToneNames, new[] { "0", "1", "2", "3", "4", "5" }, Math.Clamp(s.skinTone, 0, 5).ToString(), v => { s.skinTone = int.Parse(v); Program.PrefetchTone(s.skinTone); }));
-        Note(gTone, "The emoji grid — including Favorites and Recently Used — shows this tone straight away. Standard keeps the original yellow version; a remembered per-emoji tone is used only while this is Standard. Works even with the variant popup off; mixed-tone couples stay in the popup.");
-        gTone.Children.Add(Chk("Remember the last skin tone I pick for each emoji (used while the default skin tone is Standard)", s.rememberTone, v => s.rememberTone = v));
+        Note(gTone, "The grid shows this tone straight away, including Favorites and Recently Used. It wins over remembered tones; remembered tones apply only with Standard default.");
+        gTone.Children.Add(Chk("Remember per-emoji tones (used only with Standard default)", s.rememberTone, v => s.rememberTone = v));
         var toneStatus = new TextBlock { Opacity = 0.8, Margin = new Thickness(0, 1, 0, 1), TextWrapping = TextWrapping.Wrap };
         var toneRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0) };
         toneRow.Children.Add(Btn("Forget remembered tones", () => { int n = ToneMemory.Count; ToneMemory.Clear(); toneStatus.Text = n > 0 ? "Cleared. Emojis follow your default tone again." : "There are no remembered tones yet."; Program.P.ApplyAll(); }));
         gTone.Children.Add(toneRow); gTone.Children.Add(toneStatus);
-        var variantPick = Chk("Enable the variant popup (long-press an emoji with the mouse, or hold Enter on the keyboard)", s.variantPicker, v => s.variantPicker = v);
+        var variantPick = Chk("Enable the variant popup (long-press or hold Enter)", s.variantPicker, v => s.variantPicker = v);
         var variantDot = Chk("Show the little corner dot on emojis that have variants", s.variantDot, v => s.variantDot = v);
-        var variantNote = new TextBlock { Text = "With the popup off, emojis insert their standard (or preferred skin-tone) version directly and the dot is hidden.", TextWrapping = TextWrapping.Wrap, Opacity = 0.7, Margin = new Thickness(0, 0, 0, 2), FontSize = 11.5 };
+        var variantNote = new TextBlock { Text = "Popup off: emojis insert their standard or preferred tone directly; the corner dot is hidden.", TextWrapping = TextWrapping.Wrap, Opacity = 0.7, Margin = new Thickness(0, 0, 0, 2), FontSize = 11.5 };
         variantDot.IsEnabled = s.variantPicker; variantNote.Visibility = s.variantPicker ? Visibility.Collapsed : Visibility.Visible;
         variantPick.Click += (_, _) => { bool on = variantPick.IsChecked == true; variantDot.IsEnabled = on; variantNote.Visibility = on ? Visibility.Collapsed : Visibility.Visible; };
         gTone.Children.Add(variantPick); gTone.Children.Add(variantDot); gTone.Children.Add(variantNote);
@@ -1757,16 +1769,38 @@ sealed class SettingsWin : Window
         var apAbout = Group();
         Head(apAbout, "About");
         var B = Program.B;
-        var mini = new StackPanel();
-        mini.Children.Add(new TextBlock { Text = B.appName + " v" + Program.AppVersion + " — free, no ads, no tracking.", FontWeight = FontWeights.SemiBold, FontSize = 12.5, Margin = new Thickness(0, 0, 0, 1) });
-        if (B.supportText.Length > 0 && (B.kofiUrl.Length > 0 || B.githubUrl.Length > 0)) mini.Children.Add(new TextBlock { Text = B.supportText, TextWrapping = TextWrapping.Wrap, Opacity = 0.72, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
-        Panel miniButtons = glass ? new WrapPanel() : new StackPanel { Orientation = Orientation.Horizontal };
+        Panel miniButtons = glass ? new WrapPanel { Margin = new Thickness(0, 6, 0, 0) } : new StackPanel { Orientation = Orientation.Horizontal };
         if (B.kofiUrl.Length > 0) miniButtons.Children.Add(Btn("♥ Support on Ko-fi", () => Program.OpenUrl(B.kofiUrl)));
         miniButtons.Children.Add(Btn("Replay welcome tour", () => Program.StartTour(false)));
         miniButtons.Children.Add(Btn("More in About →", () => { if (aboutIndex >= 0) tabs.SelectedIndex = aboutIndex; }));
-        mini.Children.Add(miniButtons);
-        mini.Children.Add(new TextBlock { Text = "Emoji art: Noto Emoji · Twemoji. Search keywords: Unicode CLDR.", Opacity = 0.58, FontSize = 11, Margin = new Thickness(0, 4, 0, 0) });
-        apAbout.Children.Add(new Border { Child = mini, Background = glass ? new SolidColorBrush(Color.FromArgb(0x38, 255, 255, 255)) : new SolidColorBrush(Color.FromRgb(0xF5, 0xF8, 0xFC)), BorderBrush = glass ? new SolidColorBrush(Color.FromArgb(0x24, 255, 255, 255)) : new SolidColorBrush(Color.FromRgb(0xDD, 0xE5, 0xEF)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(9, 7, 9, 7), Margin = new Thickness(0, 1, 0, 0) });
+        if (glass)
+        {
+            var mini = new StackPanel();
+            var miniTop = new Grid(); miniTop.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); miniTop.ColumnDefinitions.Add(new ColumnDefinition());
+            if (UiAssets.Orb is ImageSource miniOrbSource)
+            {
+                var miniOrb = new Image { Source = miniOrbSource, Width = 40, Height = 40, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0), Effect = new DropShadowEffect { Color = Color.FromRgb(0, 8, 26), BlurRadius = 14, ShadowDepth = 4, Direction = 270, Opacity = 0.45 } };
+                RenderOptions.SetBitmapScalingMode(miniOrb, BitmapScalingMode.HighQuality); miniTop.Children.Add(miniOrb);
+            }
+            var miniTitle = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(miniTitle, 1);
+            miniTitle.Children.Add(new TextBlock { Text = B.appName + " v" + Program.AppVersion, FontWeight = FontWeights.SemiBold, FontSize = 14.5 });
+            miniTitle.Children.Add(new TextBlock { Text = "Free, no ads, no tracking.", Opacity = 0.72, FontSize = 11.5, Margin = new Thickness(0, 1, 0, 0) });
+            miniTop.Children.Add(miniTitle); mini.Children.Add(miniTop);
+            if (B.supportText.Length > 0 && (B.kofiUrl.Length > 0 || B.githubUrl.Length > 0)) mini.Children.Add(new TextBlock { Text = B.supportText, TextWrapping = TextWrapping.Wrap, Opacity = 0.8, FontSize = 12, Margin = new Thickness(0, 8, 0, 0) });
+            mini.Children.Add(miniButtons);
+            mini.Children.Add(new Border { Height = 1, Background = new SolidColorBrush(Color.FromArgb(0x24, 255, 255, 255)), Margin = new Thickness(0, 7, 0, 5) });
+            mini.Children.Add(new TextBlock { Text = "Emoji art: Noto Emoji · Twemoji. Search keywords: Unicode CLDR.", Opacity = 0.6, FontSize = 10.5 });
+            apAbout.Children.Add(mini);
+        }
+        else
+        {
+            var mini = new StackPanel();
+            mini.Children.Add(new TextBlock { Text = B.appName + " v" + Program.AppVersion + " — free, no ads, no tracking.", FontWeight = FontWeights.SemiBold, FontSize = 12.5, Margin = new Thickness(0, 0, 0, 1) });
+            if (B.supportText.Length > 0 && (B.kofiUrl.Length > 0 || B.githubUrl.Length > 0)) mini.Children.Add(new TextBlock { Text = B.supportText, TextWrapping = TextWrapping.Wrap, Opacity = 0.72, FontSize = 11.5, Margin = new Thickness(0, 0, 0, 4) });
+            mini.Children.Add(miniButtons);
+            mini.Children.Add(new TextBlock { Text = "Emoji art: Noto Emoji · Twemoji. Search keywords: Unicode CLDR.", Opacity = 0.58, FontSize = 11, Margin = new Thickness(0, 4, 0, 0) });
+            apAbout.Children.Add(new Border { Child = mini, Background = new SolidColorBrush(Color.FromRgb(0xF5, 0xF8, 0xFC)), BorderBrush = new SolidColorBrush(Color.FromRgb(0xDD, 0xE5, 0xEF)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(9, 7, 9, 7), Margin = new Thickness(0, 1, 0, 0) });
+        }
         AddTab("Appearance", Compose(new UIElement[] { apLook, apEmoji }, new UIElement[] { apToneSec, apAbout }));
 
         // ── 2. Preferences: opening, inserting, startup and extras (skin tones now live in Appearance) ──
@@ -1817,7 +1851,7 @@ sealed class SettingsWin : Window
         var langChecks = new List<FrameworkElement>();
         foreach (var (code, name) in Langs.All)
         {
-            var cb = new CheckBox { Content = name, IsChecked = s.langs.Contains(code), Margin = new Thickness(0, 2, 0, 2) }; StyleCheck(cb); var cc = code; var nn = name;
+            var cb = new CheckBox { Content = name, IsChecked = s.langs.Contains(code), Margin = new Thickness(0, glass ? 1 : 2, 0, glass ? 1 : 2) }; StyleCheck(cb); var cc = code; var nn = name;
             cb.Click += async (_, _) =>
             {
                 if (loading) return;
@@ -1834,7 +1868,7 @@ sealed class SettingsWin : Window
         }
         gLang.Children.Add(langStatus); gLang.Children.Add(TwoCols(langChecks)); gExtras.Children.Add(Exp("Search languages", gLang, true));
         var extrasSec = Exp("Extras & languages", gExtras, true);
-        AddTab("Preferences", Compose(new[] { openSec, insertSec }, new[] { startSec, extrasSec }));
+        AddTab("Preferences", Compose(new[] { openSec, insertSec, startSec }, new[] { extrasSec }));
 
         // ── 3. Library: compact management lists (artwork + usage counts, no long descriptions) ──
         var lib = Group();
@@ -1885,14 +1919,6 @@ sealed class SettingsWin : Window
 
         // ── 5. Layout & Glass (temporary tuning tab, removed at the end of the project) ──
         var lab = Group();
-        Head(lab, "Design");
-        Note(lab, "Choose how Settings looks. Both designs keep the pretty onboarding and welcome tour; only the Settings window changes. The classic option is the original simple Settings menu.");
-        Row(lab, "Settings design", LabCombo(new[] { "Glass · onboarding-style Settings (new)", "Classic · pretty onboarding + simple Settings" }, s.settingsStyle == "classic" ? 1 : 0, i =>
-        {
-            string style = i == 1 ? "classic" : "glass"; if (s.settingsStyle == style) return;
-            s.settingsStyle = style; s.Save(); try { Close(); } catch { }
-            Dispatcher.BeginInvoke(new Action(() => Program.OpenSettings()));
-        }));
         Head(lab, "Layout & Glass");
         Note(lab, "Tuning playground for the Settings window and the onboarding glass. Values save automatically in settings.json. Settings stays fixed while switching tabs; only these controls change its size.");
         var labInfo = new TextBlock { TextWrapping = TextWrapping.Wrap, Opacity = 0.75, Margin = new Thickness(0, 4, 0, 2) };
@@ -1965,7 +1991,7 @@ sealed class SettingsWin : Window
         Row(lab, "Gloss", ObSlide(0, 100, s.obGloss * 100, "%", v => s.obGloss = v / 100.0));
         Row(lab, "Rim light", ObSlide(0, 100, s.obRim * 100, "%", v => s.obRim = v / 100.0));
         Row(lab, "Drop shadow", ObSlide(0, 100, s.obShadow * 100, "%", v => s.obShadow = v / 100.0));
-        var starsChk = new CheckBox { Content = "Stars (twinkling drifting sparkles)", IsChecked = s.obStarsOn, Margin = new Thickness(0, 4, 0, 2) }; StyleCheck(starsChk);
+        var starsChk = new CheckBox { Content = "Onboarding stars (twinkling drifting sparkles — not used in Settings)", IsChecked = s.obStarsOn, Margin = new Thickness(0, 4, 0, 2) }; StyleCheck(starsChk);
         starsChk.Click += (_, _) => { s.obStarsOn = starsChk.IsChecked == true; s.Save(); }; lab.Children.Add(starsChk);
         Row(lab, "Star amount", ObSlide(8, 160, s.obStarAmount, "", v => s.obStarAmount = v));
         Row(lab, "Star size", ObSlide(2, 24, s.obStarSize, " px", v => s.obStarSize = v));
@@ -2006,7 +2032,7 @@ sealed class SettingsWin : Window
         // Each click gives a gentle pulse and fills a tiny pip. The fifth toggles Labs and persists the choice.
         var logoScale = new ScaleTransform(1, 1); var labPips = new List<System.Windows.Shapes.Ellipse>();
         var logoBox = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(14, 0, 0, 0) };
-        var aboutLogo = new Grid { Width = 116, Height = 116, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Background = Brushes.Transparent, Cursor = Cursors.Hand, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = logoScale, ToolTip = "Emoji Picker" };
+        var aboutLogo = new Grid { Width = 116, Height = 116, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Background = Brushes.Transparent, Cursor = Cursors.Arrow, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = logoScale };
         FrameworkElement logoArt;
         if (UiAssets.AboutArt is ImageSource aboutImg) { var aboutImage = new Image { Source = aboutImg, Stretch = Stretch.Uniform, Effect = new DropShadowEffect { Color = Color.FromRgb(12, 52, 112), BlurRadius = 18, ShadowDepth = 4, Direction = 270, Opacity = 0.24 } }; RenderOptions.SetBitmapScalingMode(aboutImage, BitmapScalingMode.HighQuality); logoArt = aboutImage; }
         else if (UiAssets.Orb is ImageSource orbImg) logoArt = new Image { Source = orbImg, Stretch = Stretch.Uniform };
@@ -2075,9 +2101,9 @@ sealed class SettingsWin : Window
         {
             var footGrid = new Grid(); footGrid.ColumnDefinitions.Add(new ColumnDefinition()); footGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             footGrid.Children.Add(prev);
-            var hint = new TextBlock { Text = "Changes save automatically", FontSize = 11, Opacity = 0.5, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+            var hint = new TextBlock { Text = "Changes save automatically", FontSize = 10.5, Opacity = 0.5, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
             Grid.SetColumn(hint, 1); footGrid.Children.Add(hint);
-            foot.BorderBrush = new SolidColorBrush(Color.FromArgb(0x24, 255, 255, 255)); foot.BorderThickness = new Thickness(0, 1, 0, 0); foot.Padding = new Thickness(30, 8, 30, 12); foot.Margin = new Thickness(0, 2, 0, 0); foot.Child = footGrid;
+            foot.BorderBrush = new SolidColorBrush(Color.FromArgb(0x1E, 255, 255, 255)); foot.BorderThickness = new Thickness(0, 1, 0, 0); foot.Padding = new Thickness(22, 4, 22, 6); foot.Margin = new Thickness(0, 0, 0, 0); foot.Child = footGrid;
         }
         else foot.Child = prev;
         Grid.SetRow(foot, 1);
@@ -2110,54 +2136,77 @@ sealed class SettingsWin : Window
             var hwnd = new WindowInteropHelper(this).EnsureHandle();
             HwndSource.FromHwnd(hwnd)!.CompositionTarget.BackgroundColor = Colors.Transparent;
             bool internalBg = s.obEngine == "aurora";
-            if (internalBg) N.SetAccent(hwnd, 0, 0);
-            else if (s.obEngine == "blur") N.SetAccent(hwnd, 3, 0);
-            else { uint al = (uint)Math.Clamp(24 + s.obMilk * 125, 26, 180); N.SetAccent(hwnd, 4, (al << 24) | 0x00FFFFFFu); }   // Clear Acrylic: real blurred desktop, a whisper of white tint
-            int cornerPref = s.obCorner > 0.5 ? 2 : 1; N.DwmSetWindowAttribute(hwnd, 33, ref cornerPref, sizeof(int));
+            void ApplyGlassAccent()
+            {
+                if (internalBg) N.SetAccent(hwnd, 0, 0);
+                else if (s.obEngine == "blur") N.SetAccent(hwnd, 3, 0);
+                else { uint al = (uint)Math.Clamp(24 + s.obMilk * 125, 26, 180); N.SetAccent(hwnd, 4, (al << 24) | 0x00FFFFFFu); }   // Clear Acrylic: real blurred desktop, a whisper of white tint
+            }
+            void RefreshGlassAccent()
+            {
+                if (internalBg) return;
+                N.SetAccent(hwnd, 0, 0);   // drop the possibly stale blur snapshot, then re-arm it after this activation
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(ApplyGlassAccent));
+            }
+            ApplyGlassAccent();
+            int cornerPref = s.obCorner > 0 ? 2 : 1; N.DwmSetWindowAttribute(hwnd, 33, ref cornerPref, sizeof(int));
 
-            var backdrop = new LiquidBackdrop(s, internalBg, true);
-            var smoke = new Border { CornerRadius = new CornerRadius(s.obCorner), Background = new LinearGradientBrush(Color.FromArgb(0x62, 7, 16, 31), Color.FromArgb(0x7E, 4, 9, 20), 90) };
-            var layers = new Grid(); layers.Children.Add(backdrop); layers.Children.Add(smoke);
+            var backdrop = new LiquidBackdrop(s, internalBg, true);   // same veil + gloss as onboarding; never any stars or animation in Settings
+            var layers = new Grid(); layers.Children.Add(backdrop);
 
-            var header = new Grid { Margin = new Thickness(28, 18, 18, 4) };
+            // Slim title bar: smaller orb + wordmark, 5px top margin, and caption buttons only 24px tall.
+            var header = new Grid { Margin = new Thickness(22, 5, 13, 0) };
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); header.ColumnDefinitions.Add(new ColumnDefinition());
             var brand = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            if (UiAssets.Orb is ImageSource orbSource) { var orbImage = new Image { Source = orbSource, Width = 34, Height = 34, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, Effect = new DropShadowEffect { Color = Color.FromRgb(0, 8, 26), BlurRadius = 14, ShadowDepth = 4, Direction = 270, Opacity = 0.5 } }; RenderOptions.SetBitmapScalingMode(orbImage, BitmapScalingMode.HighQuality); brand.Children.Add(orbImage); }
-            brand.Children.Add(new PearlText("Emoji Picker", 26, s, false, true) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-8, 0, -8, 0) });
-            brand.Children.Add(new TextBlock { Text = "Settings", FontSize = 12, Opacity = 0.6, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 6) });
+            if (UiAssets.Orb is ImageSource orbSource) { var orbImage = new Image { Source = orbSource, Width = 26, Height = 26, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, Effect = new DropShadowEffect { Color = Color.FromRgb(0, 8, 26), BlurRadius = 10, ShadowDepth = 3, Direction = 270, Opacity = 0.45 } }; RenderOptions.SetBitmapScalingMode(orbImage, BitmapScalingMode.HighQuality); brand.Children.Add(orbImage); }
+            brand.Children.Add(new PearlText("Emoji Picker", 22, s, false, true) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-7, 0, -7, 0) });
+            brand.Children.Add(new TextBlock { Text = "Settings", FontSize = 11.5, Opacity = 0.6, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) });
             header.Children.Add(brand);
-            var closeBtn = new GlassButton("✕", Close, false, true) { Width = 30, Height = 30, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Close" };
-            Grid.SetColumn(closeBtn, 1); header.Children.Add(closeBtn);
-            header.MouseLeftButtonDown += (_, e) =>
-            {
-                if (e.ChangedButton != MouseButton.Left || e.ButtonState != MouseButtonState.Pressed) return;
-                for (DependencyObject? d = e.OriginalSource as DependencyObject; d != null && d != header; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d)) if (d is System.Windows.Controls.Primitives.ButtonBase) return;
-                try { DragMove(); } catch { }
-            };
+            var captionBar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            var minBtn = new GlassCaptionButton(CaptionGlyph.Minimize); minBtn.Click += (_, _) => WindowState = WindowState.Minimized;
+            var closeBtn = new GlassCaptionButton(CaptionGlyph.Close); closeBtn.Click += (_, _) => Close(); closeBtn.Margin = new Thickness(2, 0, 0, 0);
+            captionBar.Children.Add(minBtn); captionBar.Children.Add(closeBtn);
+            Grid.SetColumn(captionBar, 1); header.Children.Add(captionBar);
 
             glassTabs = new GlassTabStrip(); glassTabs.SetTabs(tabs.Items.Cast<TabItem>().Select(ti => ti.Header?.ToString() ?? ""), tabs.SelectedIndex);
             glassTabs.Selected += i => { if (i >= 0 && i < tabs.Items.Count && tabs.SelectedIndex != i) tabs.SelectedIndex = i; };
-            tabs.Template = GlassUi.TabControlTemplate; tabs.Background = Brushes.Transparent; tabs.BorderThickness = new Thickness(0); tabs.Padding = new Thickness(0); tabs.Margin = new Thickness(28, 6, 28, 0);
+            tabs.Template = GlassUi.TabControlTemplate; tabs.Background = Brushes.Transparent; tabs.BorderThickness = new Thickness(0); tabs.Padding = new Thickness(0); tabs.Margin = new Thickness(22, 3, 22, 0);
 
-            var chrome = new Grid();
+            var chrome = new Grid { Background = Brushes.Transparent };
             chrome.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // header
             chrome.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // glass tab pills
             chrome.RowDefinitions.Add(new RowDefinition());                              // selected tab
             chrome.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // footer
             Grid.SetRow(header, 0); chrome.Children.Add(header);
-            var tabBar = new Border { Child = glassTabs, Padding = new Thickness(28, 4, 28, 0) }; Grid.SetRow(tabBar, 1); chrome.Children.Add(tabBar);
+            var tabBar = new Border { Child = glassTabs, Padding = new Thickness(22, 0, 22, 0) }; Grid.SetRow(tabBar, 1); chrome.Children.Add(tabBar);
             Grid.SetRow(tabs, 2); chrome.Children.Add(tabs);
             Grid.SetRow(foot, 3); chrome.Children.Add(foot);
             layers.Children.Add(chrome);
-            Content = new Border { CornerRadius = new CornerRadius(s.obCorner), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb((byte)Math.Max(34, s.obRim * 235), 255, 255, 255)), Background = Brushes.Transparent, Child = layers };
+
+            // Generous move hitbox: the whole top band from the very top edge down through the tab row. Buttons keep their own clicks.
+            chrome.MouseLeftButtonDown += (_, e) =>
+            {
+                if (e.ChangedButton != MouseButton.Left || e.ButtonState != MouseButtonState.Pressed) return;
+                double bandBottom = chrome.RowDefinitions[0].ActualHeight + chrome.RowDefinitions[1].ActualHeight;
+                if (e.GetPosition(chrome).Y > bandBottom) return;
+                for (DependencyObject? d = e.OriginalSource as DependencyObject; d != null && d != chrome; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+                    if (d is System.Windows.Controls.Primitives.ButtonBase) return;
+                try { DragMove(); } catch { }
+            };
+
+            // Same rounded-window recipe as the onboarding: DWM corner preference + matching native window region, no rim when Rim light is 0.
+            Content = new Border { Margin = new Thickness(0), CornerRadius = new CornerRadius(s.obCorner), BorderThickness = new Thickness(s.obRim > 0.001 ? 1.1 : 0), BorderBrush = new SolidColorBrush(Color.FromArgb((byte)Math.Clamp(s.obRim * 235, 0, 255), 255, 255, 255)), Child = layers };
             void UpdateGlassShape()
             {
                 double sc = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
                 int w = (int)Math.Round(ActualWidth * sc), h = (int)Math.Round(ActualHeight * sc); if (w <= 0 || h <= 0) return;
-                if (s.obCorner <= 0.5) { N.SetWindowRgn(hwnd, IntPtr.Zero, true); return; }
+                if (s.obCorner <= 0) { N.SetWindowRgn(hwnd, IntPtr.Zero, true); return; }
                 int d = (int)Math.Round(s.obCorner * 2 * sc); N.SetWindowRgn(hwnd, N.CreateRoundRectRgn(0, 0, w + 1, h + 1, d, d), true);
             }
             SizeChanged += (_, _) => UpdateGlassShape(); Loaded += (_, _) => UpdateGlassShape();
+            // Re-arm the real blur on every activation. This replaces a stale blur snapshot left after a folder or other
+            // window moved behind Settings while it was inactive, while staying the same DWM blur-behind the onboarding uses.
+            Activated += (_, _) => RefreshGlassAccent();
             RefreshTabBar();
         }
         else
@@ -2837,7 +2886,7 @@ static class UiFonts
 
 sealed class LiquidBackdrop : FrameworkElement
 {
-    readonly Settings s; readonly bool internalBg, quiet; readonly Stopwatch clock = Stopwatch.StartNew(); bool hooked;
+    readonly Settings s; readonly bool internalBg, forSettings; readonly Stopwatch clock = Stopwatch.StartNew(); bool hooked;
     struct Star { public double X, R, Arm, Depth, Phase, TwinkleSpeed, TwinklePhase; public Brush Fill; }
     readonly Star[] stars;
     static readonly Brush GlowBrush = MakeGlow();
@@ -2847,19 +2896,21 @@ sealed class LiquidBackdrop : FrameworkElement
         b.GradientStops.Add(new GradientStop(Color.FromArgb(170, 255, 255, 255), 0)); b.GradientStops.Add(new GradientStop(Color.FromArgb(60, 214, 240, 255), 0.34)); b.GradientStops.Add(new GradientStop(Color.FromArgb(0, 190, 230, 255), 1)); b.Freeze(); return b;
     }
     static Brush StarBrush(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
-    public LiquidBackdrop(Settings cfg, bool preview, bool quiet = false)
+    public LiquidBackdrop(Settings cfg, bool preview, bool forSettings = false)
     {
-        s = cfg; internalBg = preview || s.obEngine == "aurora"; this.quiet = quiet; IsHitTestVisible = false;
+        s = cfg; internalBg = preview || s.obEngine == "aurora"; this.forSettings = forSettings; IsHitTestVisible = false;
         var rng = new Random(7331); var list = new List<Star>();
         Color[] palette = { Color.FromRgb(255, 255, 255), Color.FromRgb(255, 255, 255), Color.FromRgb(214, 240, 255), Color.FromRgb(180, 235, 255), Color.FromRgb(204, 246, 255), Color.FromRgb(255, 236, 196), Color.FromRgb(255, 214, 233) };
-        int count = (int)Math.Clamp(s.obStarAmount, 8, 160); if (quiet) count = Math.Max(8, count / 3);
+        // Settings gets the same veil and gloss as the onboarding but never any stars and no per-frame animation.
+        // The onboarding keeps the stars and its animation exactly as before (forSettings is false there).
+        int count = forSettings ? 0 : (int)Math.Clamp(s.obStarAmount, 8, 160);
         for (int i = 0; i < count; i++)
         {
             double depth = 0.25 + Math.Pow(rng.NextDouble(), 1.7) * 0.75;   // mostly small distant stars with a few larger foreground sparkles
             list.Add(new Star { X = rng.NextDouble(), R = rng.NextDouble(), Arm = (0.48 + rng.NextDouble() * 0.9) * depth, Depth = depth, Phase = rng.NextDouble(), TwinkleSpeed = 0.65 + rng.NextDouble() * 1.9, TwinklePhase = rng.NextDouble() * Math.PI * 2, Fill = StarBrush(palette[rng.Next(palette.Length)]) });
         }
         stars = list.ToArray();
-        Loaded += (_, _) => { if (!hooked) { CompositionTarget.Rendering += OnFrame; hooked = true; } InvalidateVisual(); };
+        Loaded += (_, _) => { if (!forSettings && !hooked) { CompositionTarget.Rendering += OnFrame; hooked = true; } InvalidateVisual(); };
         Unloaded += (_, _) => { if (hooked) { CompositionTarget.Rendering -= OnFrame; hooked = false; } };
     }
     void OnFrame(object? sender, EventArgs e) => InvalidateVisual();
@@ -2894,7 +2945,7 @@ sealed class LiquidBackdrop : FrameworkElement
     }
     void DrawStars(DrawingContext dc, double w, double h, double t)
     {
-        if (!s.obStarsOn) return; double baseSize = Math.Clamp(s.obStarSize, 2, 24), drift = Math.Clamp(s.obStarSpeed, 0, 3), freq = Math.Clamp(s.obStarTwinkle, 0.1, 3);
+        if (forSettings || !s.obStarsOn) return; double baseSize = Math.Clamp(s.obStarSize, 2, 24), drift = Math.Clamp(s.obStarSpeed, 0, 3), freq = Math.Clamp(s.obStarTwinkle, 0.1, 3);
         foreach (var star in stars)
         {
             double cycle = (star.Phase + t * drift * 0.022 * (0.45 + star.Depth)) % 1; if (cycle < 0) cycle += 1;
@@ -2904,7 +2955,6 @@ sealed class LiquidBackdrop : FrameworkElement
             double wave = 0.5 + 0.5 * Math.Sin(t * star.TwinkleSpeed * freq * 1.7 + star.TwinklePhase);
             double pulse = 0.22 + 0.78 * Math.Pow(wave, 2.4), opacity = Math.Clamp(pulse * (0.42 + 0.58 * star.Depth), 0, 1);
             double arm = Math.Max(0.8, baseSize * star.Arm * (0.82 + 0.24 * pulse));
-            if (quiet) opacity *= 0.6;
             dc.PushOpacity(opacity * 0.78); dc.DrawEllipse(GlowBrush, null, new Point(x, y), arm * 2.1, arm * 2.1); dc.Pop();
             // four-point sparkle with softly concave sides — reads as a star, not a bubble
             var geo = new StreamGeometry();
@@ -3043,7 +3093,7 @@ sealed class GlassPillButton : Button
     }
 }
 
-// ───────────────────────── Glass Settings controls (v5.1): the onboarding's frosted, pearl-on-glass language ─────────────────────────
+// ───────────────────────── Glass Settings controls (v5.1+, refined in v5.2): the onboarding's frosted, pearl-on-glass language ─────────────────────────
 // Custom drawn buttons/tabs reuse the onboarding's pale rim, dark translucent fill and Inter Display. The templates below
 // restyle the stock WPF inputs (checkbox, combo box, slider, text box) so Settings keeps every existing behaviour.
 static class GlassUi
@@ -3300,8 +3350,8 @@ sealed class GlassTabButton : Button
         if (active || hot || pressed)
         {
             byte fa = active ? (byte)52 : (byte)(pressed ? 46 : 26);
-            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(fa, 255, 255, 255)), null, r, 11, 11);
-            dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(active ? (byte)150 : (byte)72, 255, 255, 255)), active ? 1.1 : 0.9), r, 11, 11);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(fa, 255, 255, 255)), null, r, 7, 7);
+            dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(active ? (byte)150 : (byte)72, 255, 255, 255)), active ? 1.0 : 0.9), r, 7, 7);
         }
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var ft = new FormattedText(Label, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Face, 13, new SolidColorBrush(Color.FromArgb(active ? (byte)255 : (byte)205, 0xF2, 0xF7, 0xFF)), dpi);
@@ -3331,6 +3381,65 @@ sealed class GlassTabStrip : StackPanel
         }
     }
     public void SetSelected(int index) { for (int i = 0; i < buttons.Count; i++) buttons[i].SetActive(i == index); }
+}
+
+// Windows 7 / Frutiger Aero inspired caption buttons: a glossy red Close button with a softly glowing X and a
+// cool glass Minimize button with a glowing bar. Hover brightens the glass and its halo via a coloured drop-shadow.
+enum CaptionGlyph { Minimize, Close }
+
+sealed class GlassCaptionButton : Button
+{
+    readonly CaptionGlyph glyph; readonly DropShadowEffect glow;
+    public GlassCaptionButton(CaptionGlyph glyph)
+    {
+        this.glyph = glyph; Width = 30; Height = 24; Cursor = Cursors.Hand; Focusable = true; Background = Brushes.Transparent; BorderThickness = new Thickness(0); Padding = new Thickness(0);
+        Template = new ControlTemplate(typeof(Button)); FocusVisualStyle = null; RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
+        System.Windows.Automation.AutomationProperties.SetName(this, glyph == CaptionGlyph.Close ? "Close" : "Minimize");
+        ToolTip = glyph == CaptionGlyph.Close ? "Close" : "Minimize";
+        glow = new DropShadowEffect { Color = glyph == CaptionGlyph.Close ? Color.FromRgb(255, 86, 64) : Color.FromRgb(105, 185, 255), BlurRadius = 11, ShadowDepth = 0, Direction = 0, Opacity = 0.22 };
+        Effect = glow;
+        MouseEnter += (_, _) => AnimateGlow(0.70); MouseLeave += (_, _) => AnimateGlow(0.22); IsEnabledChanged += (_, _) => InvalidateVisual();
+        PreviewMouseLeftButtonDown += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(InvalidateVisual));
+        PreviewMouseLeftButtonUp += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(InvalidateVisual));
+    }
+    void AnimateGlow(double to) { glow.BeginAnimation(DropShadowEffect.OpacityProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(150)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } }); InvalidateVisual(); }
+    protected override Size MeasureOverride(Size constraint) => new Size(30, 24);
+    protected override void OnRender(DrawingContext dc)
+    {
+        double w = ActualWidth, h = ActualHeight; if (w <= 0 || h <= 0) return; bool hot = IsMouseOver, pressed = IsPressed;
+        var r = new Rect(0.6, 0.6, w - 1.2, h - 1.2); const double rad = 4;
+        if (glyph == CaptionGlyph.Close)
+        {
+            Color top = pressed ? Color.FromArgb(255, 165, 46, 34) : hot ? Color.FromArgb(255, 238, 108, 82) : Color.FromArgb(215, 196, 76, 62);
+            Color bot = pressed ? Color.FromArgb(255, 112, 20, 14) : hot ? Color.FromArgb(255, 192, 42, 28) : Color.FromArgb(230, 128, 38, 28);
+            dc.DrawRoundedRectangle(new LinearGradientBrush(top, bot, 90), null, r, rad, rad);
+            dc.PushClip(new RectangleGeometry(r, rad, rad));
+            dc.DrawRectangle(new LinearGradientBrush(Color.FromArgb(hot ? (byte)160 : (byte)105, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90), null, new Rect(0, 0, w, h * 0.52));
+            dc.Pop();
+            dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(hot ? (byte)240 : (byte)160, 255, 218, 204)), 0.9), r, rad, rad);
+            double cx = w / 2, cy = h / 2, k = 3.7; double[] widths = hot ? new[] { 6.2, 4.2, 2.7 } : new[] { 5.0, 3.4, 2.2 }; byte[] alphas = hot ? new byte[] { 70, 110, 150 } : new byte[] { 32, 52, 75 };
+            for (int i = 0; i < 3; i++)
+            {
+                var halo = new Pen(new SolidColorBrush(Color.FromArgb(alphas[i], 255, 246, 232)), widths[i]) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+                dc.DrawLine(halo, new Point(cx - k, cy - k), new Point(cx + k, cy + k)); dc.DrawLine(halo, new Point(cx + k, cy - k), new Point(cx - k, cy + k));
+            }
+            var pen = new Pen(new SolidColorBrush(Color.FromArgb(255, 255, 252, 244)), 1.65) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            dc.DrawLine(pen, new Point(cx - k, cy - k), new Point(cx + k, cy + k)); dc.DrawLine(pen, new Point(cx + k, cy - k), new Point(cx - k, cy + k));
+        }
+        else
+        {
+            Color top = pressed ? Color.FromArgb(180, 45, 100, 160) : hot ? Color.FromArgb(150, 86, 162, 236) : Color.FromArgb(48, 255, 255, 255);
+            Color bot = pressed ? Color.FromArgb(170, 30, 72, 122) : hot ? Color.FromArgb(145, 46, 112, 190) : Color.FromArgb(22, 255, 255, 255);
+            dc.DrawRoundedRectangle(new LinearGradientBrush(top, bot, 90), null, r, rad, rad);
+            dc.PushClip(new RectangleGeometry(r, rad, rad));
+            dc.DrawRectangle(new LinearGradientBrush(Color.FromArgb(hot ? (byte)120 : (byte)75, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90), null, new Rect(0, 0, w, h * 0.52));
+            dc.Pop();
+            dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(hot ? (byte)205 : (byte)108, 255, 255, 255)), 0.9), r, rad, rad);
+            double bw = 10.5, bh = 2.3; var bar = new Rect((w - bw) / 2, h / 2 + 0.4, bw, bh);
+            for (int i = 2; i >= 1; i--) dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(hot ? (byte)(26 * i) : (byte)(18 * i), 255, 255, 255)), null, new Rect(bar.X - i * 1.4, bar.Y - i * 0.8, bar.Width + i * 2.8, bar.Height + i * 1.6), bar.Height / 2 + i * 0.8, bar.Height / 2 + i * 0.8);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(hot ? (byte)255 : (byte)234, 255, 255, 255)), null, bar, 1.15, 1.15);
+        }
+    }
 }
 
 sealed class LiquidOnboardingWin : Window
@@ -3658,7 +3767,7 @@ static class Program
 {
     public static Settings S = new(); public static Db D = new(); public static Recents R = new(24); public static Favs F = new(); public static Branding B = new();
     public static Popup P = null!; public static SettingsWin? SettingsWindow; public static Window? Tour;
-    public static System.Windows.Forms.NotifyIcon? Tray; public const string AppVersion = "5.1.0";
+    public static System.Windows.Forms.NotifyIcon? Tray; public const string AppVersion = "5.2.0";
     public static UpdateWin? UpdateWindow; static DispatcherTimer? updateTimer; static bool updateChecking;
     static DispatcherTimer? saveT; const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 

@@ -4,7 +4,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
-$version = "5.1.0"
+$version = "5.2.0"
 $publish = Join-Path $root "bin\Release\net11.0-windows\win-x64\publish"
 $script = Join-Path $root "EmojiPicker.iss"
 $dist = Join-Path $root "dist"

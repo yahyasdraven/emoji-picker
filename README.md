@@ -26,7 +26,7 @@ Install Inno Setup 7, publish the app as above, then run:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build-installer.ps1
 ```
 
-The script uses Inno Setup's `ISCC.exe` to compile `EmojiPicker.iss` and writes `dist\EmojiPicker-Setup-5.1.0.exe`, `dist\EmojiPicker-Portable-5.1.0.zip`, and `dist\SHA256SUMS.txt`. The installer is per-user, installs to `%LOCALAPPDATA%\Programs\Emoji Picker`, offers an optional desktop shortcut, and preserves `%APPDATA%\EmojiPicker` on uninstall. Release builds are unsigned unless a code-signing certificate is supplied separately, so Windows SmartScreen may warn.
+The script uses Inno Setup's `ISCC.exe` to compile `EmojiPicker.iss` and writes `dist\EmojiPicker-Setup-5.2.0.exe`, `dist\EmojiPicker-Portable-5.2.0.zip`, and `dist\SHA256SUMS.txt`. The installer is per-user, installs to `%LOCALAPPDATA%\Programs\Emoji Picker`, offers an optional desktop shortcut, and preserves `%APPDATA%\EmojiPicker` on uninstall. Release builds are unsigned unless a code-signing certificate is supplied separately, so Windows SmartScreen may warn.
 
 For the updater, keep the asset names `EmojiPicker-Setup-<version>.exe` and `SHA256SUMS.txt` on the GitHub Release. The updater checks the installer against SHA-256 before launching it silently with `/RelaunchAfterUpdate=1`.
 
@@ -35,8 +35,9 @@ For the updater, keep the asset names `EmojiPicker-Setup-<version>.exe` and `SHA
 - Searchable emoji grid with categories, favorites, recents, skin tones and variant picker.
 - **Default skin tone shown in the grid:** choosing a default tone immediately paints tone-capable emoji in that variant across categories, search, Favorites and Recently Used. Favorites, recents and search remain keyed by the original emoji. The variant popup still shows every choice, with the variant currently shown highlighted. A selected default tone always wins over a remembered per-emoji tone; remembered choices apply only while the default is Standard. Legacy toned favorites/recents are folded back into their base emoji on first load.
 - Adjustable popup appearance, including real Windows blur and a Theme Editor for custom glass themes.
-- **Two Settings designs, one pretty onboarding:** the glass Settings window brings the welcome tour's frosted-glass language, pearl headings and frosted controls to every tab. **Labs → Design** switches between **Glass** (default) and **Classic** (the original pretty onboarding + simple Settings menu). The welcome tour itself is unchanged in both designs.
-- Clear-glass welcome tour with bundled original artwork and animated stars.
+- **Two Settings designs, one pretty onboarding:** the glass Settings window carries the welcome tour's frosted-glass language into every tab. Switch in **Appearance → Theme & glass → Settings theme** between **Glass · onboarding style** (default) and **Classic · simple menu** (the original pretty onboarding + simple Settings window). The welcome tour itself is unchanged in both designs.
+- **Refined glass chrome and density (v5.2):** Settings uses the same DWM blur, veil, gloss and rounded-window treatment as the onboarding; its backdrop has no stars and no animation, and its category cards use the onboarding's dark-veil tint with 7px corners and no bright rim. The title bar and tab row are slimmer, while the tabs keep their large click targets. Drag the window from anywhere in the top band (from the very top edge down through the tab row). The close button is a glossy glowing Windows-7-style X, and there is a new Minimize button. Appearance and Preferences fit at the default window size without a scrollbar, and the first-page About card is a compact orb-and-wordmark card aligned with Emoji appearance.
+- Clear-glass welcome tour with bundled original artwork and animated stars (onboarding only — Settings has no stars).
 - Configurable global shortcut in **Settings → Preferences → Opening the picker**. Keyboard chords, middle mouse button, Mouse 4 and Mouse 5 are supported. Mouse shortcuts always open at the pointer. **Reset to Win + .** restores the default.
 - **Settings → Preferences → Startup & resources → Show the Emoji Picker icon in the system tray** can be unchecked to keep the app running as a background process with only the shortcut. The picker's gear button opens Settings, and the same section has an explicit **Quit Emoji Picker** button.
 - **Settings → About → Updates** can check GitHub Releases manually and optionally check automatically. Updates are offered only when the published app version is newer and a verified installer asset exists; release-description edits alone do nothing. Reminder choices are stored per version.
@@ -47,7 +48,7 @@ Ko-fi, GitHub and product branding are compiled into the app; no external `brand
 
 ## Labs and the hidden unlock
 
-The Labs tab (visual tuning and the Settings design selector) is hidden by default. Click the app logo on the **About** tab **five times within about five seconds** to unlock it. Each click gives a small pulse and fills a subtle progress dot; the fifth shows "Labs unlocked" and adds the tab. The unlock persists in `settings.json` (`labsUnlocked`). Doing the same five clicks again hides the tab.
+The Labs tab (visual tuning for the onboarding glass and window size) is hidden by default. Click the app logo on the **About** tab **five times within about five seconds** to unlock it. The logo keeps the ordinary arrow cursor. Each click gives a small pulse and fills a subtle progress dot; the fifth shows "Labs unlocked" and adds the tab. The unlock persists in `settings.json` (`labsUnlocked`). Doing the same five clicks again hides the tab.
 
 The compile-time switch near the top of `SettingsWin` in `EmojiPicker.cs` remains a developer override that forces Labs on regardless of the saved unlock state:
 
