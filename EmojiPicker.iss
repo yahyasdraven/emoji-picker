@@ -2,7 +2,7 @@
 ; Build: ISCC.exe EmojiPicker.iss   (or use build-installer.ps1)
 
 #define MyAppName "Emoji Picker"
-#define MyAppVersion "5.3.0"
+#define MyAppVersion "5.4.0"
 #define MyAppPublisher "yahyasdraven"
 #define MyAppExeName "EmojiPicker.exe"
 #define MyAppURL "https://github.com/yahyasdraven/emoji-picker"

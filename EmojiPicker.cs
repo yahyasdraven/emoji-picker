@@ -1593,7 +1593,7 @@ sealed class SettingsWin : Window
     // Set to true to show the Layout & Glass "Labs" tuning tab again. Release build: false.
     public const bool EnableLabs = false;
     // ──────────────────────────────────────────────────────────────────────────
-    readonly Settings s; readonly bool glass; GlassTabStrip? glassTabs;
+    readonly Settings s; readonly bool glass; GlassTabStrip? glassTabs; System.Windows.Controls.Primitives.Popup? colorPopup;
     bool loading = true, editorActive, editorLoading, previewBeforeEditor, previewWanted;
     readonly CheckBox prev = new() { Content = "Live preview next to this window" };
     readonly ComboBox themeBox = new(), engineBox; readonly TabControl tabs = new(); readonly TabItem editorTab = new() { Header = "Theme Editor" };
@@ -1908,7 +1908,15 @@ sealed class SettingsWin : Window
         foreach (var k in KindNames) edKind.Items.Add(k);
         UIElement ColorRow(TextBox box, Border sw)
         {
-            sw.Width = 28; sw.Height = 24; sw.CornerRadius = new CornerRadius(5); sw.BorderThickness = new Thickness(1); sw.BorderBrush = Brushes.SlateGray; sw.VerticalAlignment = VerticalAlignment.Center;
+            sw.Width = 28; sw.Height = 24; sw.CornerRadius = new CornerRadius(5); sw.BorderThickness = new Thickness(1); sw.BorderBrush = glass ? GlassUi.FieldEdge : Brushes.SlateGray; sw.VerticalAlignment = VerticalAlignment.Center;
+            sw.Cursor = Cursors.Hand; sw.ToolTip = "Click to open the colour picker";
+            sw.MouseEnter += (_, _) => sw.BorderBrush = glass ? GlassUi.Accent : Brushes.DodgerBlue;
+            sw.MouseLeave += (_, _) => sw.BorderBrush = glass ? GlassUi.FieldEdge : Brushes.SlateGray;
+            sw.MouseLeftButtonUp += (_, _) =>
+            {
+                Color fallback = box == edTop ? edTopC : box == edBottom ? edBottomC : box == edFg ? edFgC : edAccentC;
+                OpenColorPicker(box, sw, TryHex(box.Text, out var cur) ? cur : fallback);
+            };
             box.Width = 100; box.VerticalContentAlignment = VerticalAlignment.Center; box.Margin = new Thickness(9, 0, 0, 0); box.CharacterCasing = CharacterCasing.Upper;
             var p = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; p.Children.Add(sw); p.Children.Add(box); return p;
         }
@@ -1916,7 +1924,7 @@ sealed class SettingsWin : Window
         Row(edLeft, "Gradient bottom", ColorRow(edBottom, edBottomSw));
         Row(edLeft, "Text colour", ColorRow(edFg, edFgSw));
         Row(edLeft, "Accent colour", ColorRow(edAccent, edAccentSw));
-        Note(edLeft, "Colours use #RRGGBB. Text colour is the main text/icons; accent is the search caret, selection ring and active-tab underline.");
+        Note(edLeft, "Colours use #RRGGBB — type a hex value or click a swatch for the colour picker. Text colour is the main text/icons; accent is the search caret, selection ring and active-tab underline.");
         UIElement EdSlide(Slider sl, TextBlock val)
         {
             var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); Grid.SetColumn(val, 1); g.Children.Add(sl); g.Children.Add(val); return g;
@@ -2242,7 +2250,7 @@ sealed class SettingsWin : Window
         Loaded += (_, _) => { previewWanted = prev.IsChecked == true; if (previewWanted) Program.Preview(this); };
         Activated += (_, _) => { if (editorActive || (previewWanted && prev.IsChecked == true)) Program.Preview(this); };
         Deactivated += (_, _) => Program.EndPreview();
-        Closed += (_, _) => { labTimer.Stop(); if (editorActive) LeaveEditor(); Program.P.EndPreview(); Program.SettingsWindow = null; };
+        Closed += (_, _) => { CloseColorPicker(); labTimer.Stop(); if (editorActive) LeaveEditor(); Program.P.EndPreview(); Program.SettingsWindow = null; };
         loading = false;
     }
     void FillThemes()
@@ -2300,7 +2308,7 @@ sealed class SettingsWin : Window
 
     // ── Theme Editor ──
     static string Hex(Color c) => "#" + c.R.ToString("X2") + c.G.ToString("X2") + c.B.ToString("X2");
-    static bool TryHex(string text, out Color c)
+    public static bool TryHex(string text, out Color c)
     {
         c = default; var t = text.Trim(); if (t.StartsWith("#")) t = t[1..];
         if (t.Length != 6 || !uint.TryParse(t, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var v)) return false;
@@ -2321,6 +2329,30 @@ sealed class SettingsWin : Window
         int i = Themes.All.FindIndex(t => t.Name == select); edBase.SelectedIndex = i >= 0 ? i : 0; editorLoading = was;
     }
     void SetSwatch(Border sw, Color c) { sw.Background = new SolidColorBrush(c); sw.Opacity = 1; }
+    void OpenColorPicker(TextBox box, Border sw, Color initial)
+    {
+        CloseColorPicker();
+        var panel = new HexColorPanel(initial);
+        var shell = new Border
+        {
+            Child = panel, Padding = new Thickness(16), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(96, 255, 255, 255)),
+            Background = new LinearGradientBrush(Color.FromArgb(252, 20, 29, 47), Color.FromArgb(252, 8, 13, 25), 100),
+            Effect = new DropShadowEffect { Color = Color.FromRgb(0, 4, 14), BlurRadius = 32, ShadowDepth = 10, Direction = 270, Opacity = 0.60 }
+        };
+        var popup = new System.Windows.Controls.Primitives.Popup
+        {
+            Child = shell, PlacementTarget = sw, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom, HorizontalOffset = 0, VerticalOffset = 6,
+            StaysOpen = false, AllowsTransparency = true, PopupAnimation = System.Windows.Controls.Primitives.PopupAnimation.Fade
+        };
+        string original = box.Text;
+        panel.ColorChanged += c => { string h = Hex(c); if (!string.Equals(box.Text, h, StringComparison.Ordinal)) box.Text = h; };
+        panel.Done += () => popup.IsOpen = false;
+        panel.Cancel += () => { if (box.Text != original) box.Text = original; popup.IsOpen = false; };
+        popup.Closed += (_, _) => { if (ReferenceEquals(colorPopup, popup)) colorPopup = null; };
+        colorPopup = popup; popup.IsOpen = true;
+        Dispatcher.BeginInvoke(new Action(() => { if (popup.IsOpen) panel.FocusHex(); }), DispatcherPriority.Input);
+    }
+    void CloseColorPicker() { if (colorPopup != null) { var p = colorPopup; colorPopup = null; p.IsOpen = false; } }
     bool ReadHex(TextBox box, Border sw, ref Color target)
     {
         if (TryHex(box.Text, out var c)) { target = c; SetSwatch(sw, c); box.BorderBrush = glass ? GlassUi.FieldEdge : Brushes.SlateGray; return true; }
@@ -2429,6 +2461,7 @@ sealed class SettingsWin : Window
     void LeaveEditor()
     {
         if (!editorActive) return;
+        CloseColorPicker();
         editorActive = false; Themes.Reload(); s.theme = themeBeforeEditor; s.engine = engineBeforeEditor; FillThemes(); SyncEngineBox(); Program.ApplyPreview();
         prev.IsEnabled = true; if (!previewBeforeEditor) { prev.IsChecked = false; Program.P.EndPreview(); }
     }
@@ -2650,7 +2683,7 @@ sealed class AeroEmoji : FrameworkElement   // real colour emoji artwork for the
 
 sealed class OnboardingWin : Window
 {
-    const int Steps = 5; const double WinW = 820, WinH = 590;
+    const int Steps = 6; const double WinW = 820, WinH = 590;
     readonly AeroBackdrop backdrop = new(); readonly Grid welcomeLayer = new(), stepLayer = new();
     readonly ScaleTransform welcomeScale = new(0.88, 0.88); readonly TranslateTransform welcomeSlide = new(), mainSlide = new(), orbFloat = new();
     readonly ContentControl stepHost = new(); readonly StepDots dots = new();
@@ -2724,7 +2757,7 @@ sealed class OnboardingWin : Window
     }
     void SwapStep(int i)
     {
-        stepHost.Content = BuildStep(i); nextBtn.SetLabel(i == Steps - 1 ? "Open settings" : "Next"); backBtn.Visibility = i > 0 ? Visibility.Visible : Visibility.Collapsed; dots.SetActive(i);
+        stepHost.Content = BuildStep(i); nextBtn.SetLabel(i == Steps - 1 ? "Open Settings" : "Next"); backBtn.Visibility = i > 0 ? Visibility.Visible : Visibility.Collapsed; dots.SetActive(i);
     }
     void AnimateIn(bool forward)
     {
@@ -2775,7 +2808,8 @@ sealed class OnboardingWin : Window
             ("Type. Pick. Press Enter.", "Start typing to search, move with the arrow keys, and press Enter to insert. Esc closes the picker."),
             ("Hold for more", "Long-press an emoji with the mouse, or hold Enter, to reveal its skin tones and variants. Prefer it simple? Set a default tone or switch the popup off in Settings."),
             ("Keep the good ones close", "Right-click an emoji, or press Insert, to add it to Favorites. Pin and reorder them in Settings, and your most-used emojis will rise in Recently Used."),
-            ("Make it yours", "Choose a theme, emoji style and size, or design your own glass in the Theme Editor. Let's open Settings so you can look around."),
+            ("Make it yours", "Give the picker a look that fits your mood — warm glow or cool glass. Choose a theme, emoji style and size, or design your own in the Theme Editor."),
+            ("Keep it simple, or stay fancy.", "Prefer a clean, classic menu? Or want Settings to match this glassy tour? Choose either — you can switch anytime in Settings → Appearance → Settings Theme."),
         };
         var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
         var visual = BuildVisual(i); visual.HorizontalAlignment = HorizontalAlignment.Center; visual.Margin = new Thickness(0, 0, 0, 20); stack.Children.Add(visual);
@@ -2841,14 +2875,8 @@ sealed class OnboardingWin : Window
             }
             return row;
         }
-        var sw = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-        (Color top, Color bot, Color fg)[] palettes = { (Color.FromRgb(0x7F, 0xDF, 0xFF), Color.FromRgb(0x0B, 0x59, 0xB8), Colors.White), (Color.FromRgb(0xB5, 0xF5, 0xD0), Color.FromRgb(0x0B, 0x91, 0x91), Color.FromRgb(4, 43, 56)), (Color.FromRgb(0xFF, 0xBE, 0x7A), Color.FromRgb(0x8E, 0x38, 0xAE), Colors.White) };
-        foreach (var p in palettes)
-        {
-            var orb = new Border { Width = 78, Height = 78, CornerRadius = new CornerRadius(39), Margin = new Thickness(9, 0, 9, 0), BorderThickness = new Thickness(1.7), BorderBrush = new SolidColorBrush(Color.FromArgb(215, 255, 255, 255)), Background = new LinearGradientBrush(p.top, p.bot, 125), Effect = TextShadow(0.38, 16, 4) };
-            orb.Child = new TextBlock { Text = "Aa", FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(p.fg), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; sw.Children.Add(orb);
-        }
-        return sw;
+        if (i == 4) return TourArt.PickerPair(190);
+        return TourArt.SettingsPair(160);
     }
 }
 
@@ -2856,15 +2884,49 @@ sealed class OnboardingWin : Window
 static class UiAssets
 {
     static readonly Lazy<ImageSource?> orb = new(() => Load("orb-glass.png")), titleArt = new(() => Load("title-wordmark.png")), aboutArt = new(() => Load("about-orb.png"));
+    static readonly Lazy<ImageSource?> pickerWarm = new(() => Load("onboarding-picker-warm.png")), pickerCool = new(() => Load("onboarding-picker-cool.png")), settingsGlass = new(() => Load("onboarding-settings-glass.png")), settingsClassic = new(() => Load("onboarding-settings-classic.png"));
     static readonly Lazy<ImageSource?> appIcon = new(() =>
     {
         try { var p = Path.Combine(AppContext.BaseDirectory, "assets", "tray-icon.ico"); if (!File.Exists(p)) return null; using var ico = new System.Drawing.Icon(p, new System.Drawing.Size(32, 32)); var src = Imaging.CreateBitmapSourceFromHIcon(ico.Handle, Int32Rect.Empty, BitmapSizeOptions.FromWidthAndHeight(32, 32)); src.Freeze(); return src; }
         catch { return null; }
     });
     public static ImageSource? Orb => orb.Value; public static ImageSource? TitleArt => titleArt.Value; public static ImageSource? AboutArt => aboutArt.Value; public static ImageSource? WindowIcon => appIcon.Value;
+    public static ImageSource? PickerWarm => pickerWarm.Value; public static ImageSource? PickerCool => pickerCool.Value; public static ImageSource? SettingsGlass => settingsGlass.Value; public static ImageSource? SettingsClassic => settingsClassic.Value;
     static ImageSource? Load(string name)
     {
         try { var p = Path.Combine(AppContext.BaseDirectory, "assets", name); if (!File.Exists(p)) return null; var bi = new BitmapImage(); bi.BeginInit(); bi.CacheOption = BitmapCacheOption.OnLoad; bi.UriSource = new Uri(p, UriKind.Absolute); bi.EndInit(); bi.Freeze(); return bi; } catch { return null; }
+    }
+}
+
+// Shared artwork for the last two tour slides: rounded, softly shadowed screenshot cards built from the supplied captures.
+static class TourArt
+{
+    static Border Shot(ImageSource? source, double width, double height, double radius)
+    {
+        var b = new Border { Width = width, Height = height, CornerRadius = new CornerRadius(radius), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(88, 255, 255, 255)), SnapsToDevicePixels = true, UseLayoutRounding = true, Effect = new DropShadowEffect { Color = Color.FromRgb(0, 6, 18), BlurRadius = 24, ShadowDepth = 7, Direction = 270, Opacity = 0.45 } };
+        if (source != null) b.Background = new ImageBrush(source) { Stretch = Stretch.UniformToFill, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top };
+        else b.Background = new SolidColorBrush(Color.FromArgb(50, 0, 0, 0));
+        RenderOptions.SetBitmapScalingMode(b, BitmapScalingMode.HighQuality);
+        return b;
+    }
+    static TextBlock Caption(string text) => new()
+    {
+        Text = text, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromArgb(242, 246, 250, 255)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0),
+        Effect = new DropShadowEffect { Color = Color.FromRgb(0, 6, 18), BlurRadius = 8, ShadowDepth = 1.5, Direction = 270, Opacity = 0.8 }
+    };
+    public static FrameworkElement PickerPair(double height)
+    {
+        double width = height * 403.0 / 368.0; var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        var a = Shot(UiAssets.PickerWarm, width, height, 11); a.Margin = new Thickness(6, 0, 6, 0); row.Children.Add(a);
+        var b = Shot(UiAssets.PickerCool, width, height, 11); b.Margin = new Thickness(6, 0, 6, 0); row.Children.Add(b);
+        return row;
+    }
+    public static FrameworkElement SettingsPair(double height)
+    {
+        double width = height * 490.0 / 332.0; var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        var classic = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(7, 0, 7, 0) }; classic.Children.Add(Shot(UiAssets.SettingsClassic, width, height, 9)); classic.Children.Add(Caption("Classic · simple"));
+        var glass = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(7, 0, 7, 0) }; glass.Children.Add(Shot(UiAssets.SettingsGlass, width, height, 9)); glass.Children.Add(Caption("Glass · fancy"));
+        row.Children.Add(classic); row.Children.Add(glass); return row;
     }
 }
 
@@ -3346,6 +3408,109 @@ sealed class GlassButton : Button
     }
 }
 
+// HSV colour square + hue slider for the Theme Editor's colour picker (no external dependencies; pure WPF drawing).
+sealed class ColorSpectrum : FrameworkElement
+{
+    enum DragKind { None, SatVal, Hue }
+    double hue = 210, sat = 0.7, val = 0.9; DragKind drag;
+    const double HueH = 14, Gap = 9;
+    public event Action<Color>? ColorChanged;
+    public ColorSpectrum() { Width = 252; Height = 178; Cursor = Cursors.Cross; Focusable = false; SnapsToDevicePixels = true; }
+    double SqH => Math.Max(1, ActualHeight - HueH - Gap);
+    public Color Current => FromHsv(hue, sat, val);
+    static Color FromHsv(double h, double s, double v)
+    {
+        h = ((h % 360) + 360) % 360; s = Math.Clamp(s, 0, 1); v = Math.Clamp(v, 0, 1);
+        double c = v * s, x = c * (1 - Math.Abs((h / 60.0) % 2 - 1)), m = v - c, r = 0, g = 0, b = 0;
+        if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; } else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+        return Color.FromRgb((byte)Math.Round((r + m) * 255), (byte)Math.Round((g + m) * 255), (byte)Math.Round((b + m) * 255));
+    }
+    static void ToHsv(Color c, out double h, out double s, out double v)
+    {
+        double r = c.R / 255.0, g = c.G / 255.0, b = c.B / 255.0, max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b)), d = max - min; h = 0;
+        if (d > 1e-9) { if (max == r) h = 60 * (((g - b) / d) % 6); else if (max == g) h = 60 * (((b - r) / d) + 2); else h = 60 * (((r - g) / d) + 4); if (h < 0) h += 360; }
+        s = max <= 0 ? 0 : d / max; v = max;
+    }
+    public void SetColor(Color c) { ToHsv(c, out var h, out var s, out var v); if (s > 0.0001 && v > 0.0001) hue = h; sat = s; val = v; InvalidateVisual(); }
+    void UpdatePoint(Point p)
+    {
+        if (drag == DragKind.Hue) hue = Math.Clamp(p.X / Math.Max(1, ActualWidth), 0, 1) * 360;
+        else if (drag == DragKind.SatVal) { sat = Math.Clamp(p.X / Math.Max(1, ActualWidth), 0, 1); val = Math.Clamp(1 - p.Y / SqH, 0, 1); }
+        else return;
+        InvalidateVisual(); ColorChanged?.Invoke(Current);
+    }
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e); var p = e.GetPosition(this);
+        if (p.Y > ActualHeight - HueH - 2) drag = DragKind.Hue; else if (p.Y <= SqH + 1) drag = DragKind.SatVal; else return;
+        CaptureMouse(); UpdatePoint(p); e.Handled = true;
+    }
+    protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); if (drag != DragKind.None && e.LeftButton == MouseButtonState.Pressed) { UpdatePoint(e.GetPosition(this)); e.Handled = true; } }
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) { base.OnMouseLeftButtonUp(e); if (drag != DragKind.None) { drag = DragKind.None; ReleaseMouseCapture(); e.Handled = true; } }
+    protected override void OnLostMouseCapture(MouseEventArgs e) { drag = DragKind.None; base.OnLostMouseCapture(e); }
+    protected override void OnRender(DrawingContext dc)
+    {
+        double w = ActualWidth, h = ActualHeight; if (w <= 0 || h <= 0) return; double sh = SqH; var sq = new Rect(0, 0, w, sh);
+        var sqClip = new RectangleGeometry(sq, 7, 7); dc.PushClip(sqClip);
+        dc.DrawRectangle(new SolidColorBrush(FromHsv(hue, 1, 1)), null, sq);
+        var satBrush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) }; satBrush.GradientStops.Add(new GradientStop(Color.FromArgb(255, 255, 255, 255), 0)); satBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1));
+        dc.DrawRectangle(satBrush, null, sq);
+        var valBrush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) }; valBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0, 0, 0), 0)); valBrush.GradientStops.Add(new GradientStop(Color.FromArgb(255, 0, 0, 0), 1));
+        dc.DrawRectangle(valBrush, null, sq);
+        dc.Pop();
+        dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(76, 255, 255, 255)), 1), new Rect(0.5, 0.5, w - 1, sh - 1), 7, 7);
+        var hr = new Rect(0, sh + Gap, w, HueH); var hueBrush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
+        Color[] hc = { Color.FromRgb(255, 0, 0), Color.FromRgb(255, 255, 0), Color.FromRgb(0, 255, 0), Color.FromRgb(0, 255, 255), Color.FromRgb(0, 0, 255), Color.FromRgb(255, 0, 255), Color.FromRgb(255, 0, 0) };
+        for (int i = 0; i < hc.Length; i++) hueBrush.GradientStops.Add(new GradientStop(hc[i], i / 6.0));
+        dc.PushClip(new RectangleGeometry(hr, 7, 7)); dc.DrawRectangle(hueBrush, null, hr); dc.Pop();
+        dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(76, 255, 255, 255)), 1), new Rect(0.5, hr.Y + 0.5, w - 1, HueH - 1), 7, 7);
+        var pt = new Point(Math.Clamp(sat * w, 0, w), Math.Clamp((1 - val) * sh, 0, sh));
+        dc.DrawEllipse(null, new Pen(new SolidColorBrush(Color.FromArgb(210, 0, 0, 0)), 3.0), pt, 6.4, 6.4); dc.DrawEllipse(null, new Pen(Brushes.White, 1.6), pt, 6.4, 6.4);
+        double hx = Math.Clamp(hue / 360.0 * w, 0, w); var knob = new Rect(Math.Clamp(hx - 3, 0, w - 6), hr.Y - 2, 6, HueH + 4);
+        dc.DrawRoundedRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.FromArgb(175, 0, 0, 0)), 1), knob, 2, 2);
+    }
+}
+
+// Small floating colour-picker panel: spectrum, live preview + editable HEX. It uses the glass controls so it blends
+// into both Settings designs; changes are sent live to the Theme Editor's HEX field / preview.
+sealed class HexColorPanel : StackPanel
+{
+    readonly ColorSpectrum spectrum = new(); readonly TextBox hexBox; readonly Border preview; bool sync;
+    public event Action<Color>? ColorChanged; public event Action? Done, Cancel;
+    static string HexOf(Color c) => "#" + c.R.ToString("X2") + c.G.ToString("X2") + c.B.ToString("X2");
+    public HexColorPanel(Color initial)
+    {
+        Orientation = Orientation.Vertical; Width = 252;
+        Children.Add(new TextBlock { Text = "Pick a colour", FontSize = 14.5, FontWeight = FontWeights.SemiBold, Foreground = GlassUi.Text });
+        spectrum.Margin = new Thickness(0, 8, 0, 0); Children.Add(spectrum);
+        var row = new Grid { Margin = new Thickness(0, 10, 0, 0) }; row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); row.ColumnDefinitions.Add(new ColumnDefinition());
+        preview = new Border { Width = 46, Height = 32, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromArgb(110, 255, 255, 255)), Background = new SolidColorBrush(initial) }; row.Children.Add(preview);
+        hexBox = new TextBox { Width = 112, Height = 32, Text = HexOf(initial), CharacterCasing = CharacterCasing.Upper, FontFamily = UiFonts.Display, FontSize = 13, Foreground = GlassUi.Text, CaretBrush = Brushes.White, SelectionBrush = GlassUi.Accent, Background = Brushes.Transparent, BorderBrush = GlassUi.FieldEdge, BorderThickness = new Thickness(1), Template = GlassUi.TextBoxTemplate, Padding = new Thickness(0), Margin = new Thickness(9, 0, 0, 0), VerticalContentAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(hexBox, 1); row.Children.Add(hexBox);
+        var hexLabel = new TextBlock { Text = "HEX", FontSize = 10.5, Opacity = 0.55, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) }; Grid.SetColumn(hexLabel, 2); row.Children.Add(hexLabel);
+        Children.Add(row);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+        var cancel = new GlassButton("Cancel", () => Cancel?.Invoke()) { Margin = new Thickness(0, 0, 6, 0) };
+        var done = new GlassButton("Done", () => Done?.Invoke(), true);
+        buttons.Children.Add(cancel); buttons.Children.Add(done); Children.Add(buttons);
+        spectrum.SetColor(initial);
+        spectrum.ColorChanged += c => { if (sync) return; sync = true; hexBox.Text = HexOf(c); hexBox.BorderBrush = GlassUi.FieldEdge; preview.Background = new SolidColorBrush(c); sync = false; ColorChanged?.Invoke(c); };
+        hexBox.TextChanged += (_, _) =>
+        {
+            if (sync) return;
+            if (SettingsWin.TryHex(hexBox.Text, out var c)) { sync = true; spectrum.SetColor(c); hexBox.BorderBrush = GlassUi.FieldEdge; preview.Background = new SolidColorBrush(c); sync = false; ColorChanged?.Invoke(c); }
+            else hexBox.BorderBrush = GlassUi.Invalid;
+        };
+    }
+    public void FocusHex() { hexBox.Focus(); Keyboard.Focus(hexBox); hexBox.SelectAll(); }
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape) { Cancel?.Invoke(); e.Handled = true; return; }
+        if (e.Key == Key.Enter) { Done?.Invoke(); e.Handled = true; return; }
+        base.OnPreviewKeyDown(e);
+    }
+}
+
 // One frosted glass pill in the Settings tab bar. The active pill gets a brighter rim, frosted fill and a soft cyan underline.
 sealed class GlassTabButton : Button
 {
@@ -3489,7 +3654,7 @@ sealed class GlassCaptionButton : Button
 
 sealed class LiquidOnboardingWin : Window
 {
-    const int Steps = 5; readonly Settings s; readonly bool internalBg, pearl; readonly IntPtr hwnd; readonly LiquidBackdrop backdrop;
+    const int Steps = 6; readonly Settings s; readonly bool internalBg, pearl; readonly IntPtr hwnd; readonly LiquidBackdrop backdrop;
     readonly Grid welcomeLayer = new(), stepLayer = new(); readonly ScaleTransform welcomeScale = new(0.88, 0.88); readonly TranslateTransform welcomeSlide = new(), mainSlide = new(), orbFloat = new();
     readonly ContentControl stepHost = new(); readonly StepDots dots = new(); readonly GlassPillButton backBtn, nextBtn, skipBtn; readonly DispatcherTimer welcomeTimer = new();
     int step = -1; bool animating, inSteps, justDragged;
@@ -3585,7 +3750,7 @@ sealed class LiquidOnboardingWin : Window
         fade.Completed += (_, _) => { welcomeLayer.Visibility = Visibility.Collapsed; orbFloat.BeginAnimation(TranslateTransform.YProperty, null); stepLayer.Opacity = 1; stepLayer.Visibility = Visibility.Visible; step = 0; SwapStep(0); AnimateIn(true); };
         welcomeLayer.BeginAnimation(OpacityProperty, fade); welcomeScale.BeginAnimation(ScaleTransform.ScaleXProperty, shrink); welcomeScale.BeginAnimation(ScaleTransform.ScaleYProperty, shrink.Clone()); welcomeSlide.BeginAnimation(TranslateTransform.YProperty, lift);
     }
-    void SwapStep(int i) { stepHost.Content = BuildStep(i); nextBtn.SetLabel(i == Steps - 1 ? "Open settings" : "Next"); backBtn.Visibility = i > 0 ? Visibility.Visible : Visibility.Collapsed; dots.SetActive(i); }
+    void SwapStep(int i) { stepHost.Content = BuildStep(i); nextBtn.SetLabel(i == Steps - 1 ? "Open Settings" : "Next"); backBtn.Visibility = i > 0 ? Visibility.Visible : Visibility.Collapsed; dots.SetActive(i); }
     void AnimateIn(bool forward)
     {
         animating = true; mainSlide.X = forward ? 28 : -28; var ease = new CubicEase { EasingMode = EasingMode.EaseOut }; var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(360)) { EasingFunction = ease }; fade.Completed += (_, _) => animating = false;
@@ -3613,7 +3778,8 @@ sealed class LiquidOnboardingWin : Window
             ("Type. Pick. Press Enter.", "Start typing to search, move with the arrow keys, and press Enter to insert. Esc closes the picker."),
             ("Hold for more", "Long-press an emoji with the mouse — or hold Enter — to reveal its skin tones and variants. Prefer it simple? Set a default tone or switch the popup off in Settings."),
             ("Keep the good ones close", "Right-click an emoji, or press Insert, to add it to Favorites. Pin and reorder them in Settings, and your most-used emojis rise in Recently Used."),
-            ("Make it yours", "Choose a theme, emoji style and size, or design your own glass in the Theme Editor. Let's open Settings so you can look around."),
+                ("Make it yours", "Give the picker a look that fits your mood — warm glow or cool glass. Choose a theme, emoji style and size, or design your own in the Theme Editor."),
+                ("Keep it simple, or stay fancy.", "Prefer a clean, classic menu? Or want Settings to match this glassy tour? Choose either — you can switch anytime in Settings → Appearance → Settings Theme."),
         };
         var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
         var visual = BuildVisual(i); visual.HorizontalAlignment = HorizontalAlignment.Center; visual.Margin = new Thickness(0, 0, 0, 17); stack.Children.Add(visual);
@@ -3678,10 +3844,8 @@ sealed class LiquidOnboardingWin : Window
             }
             return row;
         }
-        var sw = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-        (Color top, Color bot, Color fg)[] palettes = { (Color.FromRgb(0x7F, 0xDF, 0xFF), Color.FromRgb(0x0B, 0x59, 0xB8), Colors.White), (Color.FromRgb(0xB5, 0xF5, 0xD0), Color.FromRgb(0x0B, 0x91, 0x91), Color.FromRgb(4, 43, 56)), (Color.FromRgb(0xFF, 0xBE, 0x7A), Color.FromRgb(0x8E, 0x38, 0xAE), Colors.White) };
-        foreach (var p in palettes) { var orb = new Border { Width = 78, Height = 78, CornerRadius = new CornerRadius(39), Margin = new Thickness(9, 0, 9, 0), BorderThickness = new Thickness(1.7), BorderBrush = new SolidColorBrush(Color.FromArgb(225, 255, 255, 255)), Background = new LinearGradientBrush(p.top, p.bot, 125), Effect = Shade(0.34, 18, 5) }; orb.Child = new TextBlock { Text = "Aa", FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(p.fg), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; sw.Children.Add(orb); }
-        return sw;
+        if (i == 4) return TourArt.PickerPair(184);
+        return TourArt.SettingsPair(156);
     }
 }
 // ───────────────────────── Entry point + tray ─────────────────────────
@@ -3812,7 +3976,7 @@ static class Program
 {
     public static Settings S = new(); public static Db D = new(); public static Recents R = new(24); public static Favs F = new(); public static Branding B = new();
     public static Popup P = null!; public static SettingsWin? SettingsWindow; public static Window? Tour;
-    public static System.Windows.Forms.NotifyIcon? Tray; public const string AppVersion = "5.3.0";
+    public static System.Windows.Forms.NotifyIcon? Tray; public const string AppVersion = "5.4.0";
     public static UpdateWin? UpdateWindow; static DispatcherTimer? updateTimer; static bool updateChecking;
     static DispatcherTimer? saveT; const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
