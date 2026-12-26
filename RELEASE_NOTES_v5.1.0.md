@@ -1,6 +1,6 @@
-# Emoji Picker v5.1.0 — draft for review
+# Emoji Picker v5.1.0
 
-> Local review draft. This version has not been tagged, pushed or published as a GitHub Release.
+> Earlier milestone notes — included in v5.4.0.
 
 ## Highlights
 

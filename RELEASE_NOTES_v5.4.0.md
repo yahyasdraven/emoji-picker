@@ -1,33 +1,40 @@
-# Emoji Picker v5.4.0 — draft for review
+# Emoji Picker v5.4.0
 
-> Local review draft. Not tagged, pushed or published as a GitHub Release.
-> v5.1, v5.2 and v5.3 remain available locally as fallbacks (`..\emoji v5 1`, `..\emoji v5 2`, `..\emoji v5 3`).
+<p align="center"><img src="https://raw.githubusercontent.com/yahyasdraven/emoji-picker/main/docs/screenshots/emoji-picker.png" width="360" alt="Emoji Picker showing search results"></p>
 
-## v5.4 changes
+**Your next emoji is one shortcut away.** This release makes the welcome tour more useful and adds a proper colour picker to the Theme Editor.
 
-- **A more useful “Make it yours” slide.** The three coloured “Aa” circles are gone. The tour now shows two real
-  emoji-picker previews side by side, using the supplied captures: one warm pink/green theme and one cool blue theme.
-  The copy now describes choosing a theme, emoji style and size, or designing your own in the Theme Editor.
-- **New final slide — “Keep it simple, or stay fancy.”** After “Make it yours” and before the final **Open Settings**
-  button, the tour explains that Settings can be a clean classic menu or match the glassy tour. It shows cropped
-  Classic and Glass Settings previews side by side (labelled “Classic · simple” and “Glass · fancy”) and says the
-  look can be switched anytime in **Settings → Appearance → Settings Theme**.
-- **Six slides in both tours.** The glass onboarding and the Labs-only classic Aero tour both include the new final
-  slide and the screenshot-pair visuals (six dots, **Next** on slides 1–5, **Open Settings** on slide 6).
-- **HEX colour picker in the Theme Editor.** Click any colour swatch to open a picker popup with a saturation/value
-  square, hue slider, live colour preview and an editable HEX field. Picking updates the Theme Editor field and live
-  theme preview immediately. **Done** keeps the colour and closes the popup; **Cancel** restores the colour that was
-  in the field when the picker opened. Invalid HEX text is marked and ignored until it is valid again. The existing
-  `#RRGGBB` boxes remain directly editable, and the picker works in both Glass and Classic Settings.
-- **New bundled onboarding artwork:** `onboarding-picker-warm.png`, `onboarding-picker-cool.png`,
-  `onboarding-settings-glass.png`, and `onboarding-settings-classic.png` (the Settings images are compact top-left crops
-  of the supplied screenshots).
-- All v5.3 refinements remain: Settings Theme first in Appearance, full-pill tab hitboxes, flush Appearance columns,
-  the Windows 10 style glass caption group, and all earlier glass/Classic, skin-tone, Labs and tone-prefetch features.
+[Features, controls, screenshots and the 7-second demo →](https://github.com/yahyasdraven/emoji-picker#readme)
 
-## Version
+## New in v5.4.0
 
-- **5.4.0** in file metadata, installer script and About.
-- Local review assets: `EmojiPicker-Setup-5.4.0.exe`, `EmojiPicker-Portable-5.4.0.zip`, `SHA256SUMS.txt`.
+- **“Make it yours” now shows real picker themes.** The three coloured “Aa” circles are gone; the tour shows two emoji-picker previews side by side, one warm pink/green and one cool blue. The copy now explains theme, emoji style and size, and the Theme Editor.
+- **New final slide: “Keep it simple, or stay fancy.”** Before the final **Open Settings** button, the tour previews Classic and Glass Settings side by side and explains that you can switch anytime in **Settings → Appearance → Settings Theme**.
+- **HEX colour picker in the Theme Editor.** Click any colour swatch to open a saturation/value square with a hue slider, live preview and editable HEX field. The theme preview updates as you pick. **Done** / Enter keeps the colour; **Cancel** / Esc restores the previous value.
+- **Six slides in both tours.** The glass onboarding and the optional classic Aero tour both have the new slide and screenshot previews.
+- The new onboarding images are bundled in `assets/onboarding-*.png`; README screenshots and the demo live in `docs/`.
 
-Nothing has been published for v5.1, v5.2, v5.3 or v5.4.
+## Also new since v5.0.0
+
+- **Two Settings looks:** Glass · onboarding style and Classic · simple menu, with **Settings Theme** first in Appearance.
+- **Windows 10 style glass caption controls:** minimal line icons, a red glass backdrop on Close hover, a frosted backdrop on Minimize hover, and a disabled, non-highlighting Maximize.
+- **Skin tones displayed directly in the grid**, with per-emoji remembered tones (under the Standard default), variant popup/dot controls, and favorites/recents keyed by the base emoji.
+- **Refined glass Settings:** static star-free backdrop, smoother compact chrome, full-pill tab hit targets, aligned Appearance columns and the polished About card.
+- **Theme Editor improvements:** live preview, custom themes, tint strength, gradient angle, light surfaces, glossy highlight, and HEX colours with the new visual picker.
+
+## Install
+
+Download **EmojiPicker-Setup-5.4.0.exe** below and run it — per-user, no admin rights required. A portable ZIP is also available. Windows 10 (2004 or newer) or Windows 11, x64.
+
+Release builds are unsigned, so Windows SmartScreen may warn. You can verify the downloads with **SHA256SUMS.txt**.
+
+## Checksums
+
+```text
+e5037ab72ba57fef7931e82a8f8e0d49f314933c54288b4f9f1b6c2a51a5e729  EmojiPicker-Setup-5.4.0.exe
+493a9ece4aeab1706e245c4217feceda7a4425886b905858b5feb19558ec68a7  EmojiPicker-Portable-5.4.0.zip
+```
+
+## Privacy
+
+No accounts, ads, telemetry, analytics or API keys. Settings, favorites, recents and themes stay local in `%APPDATA%\EmojiPicker`; uninstalling preserves them. Network access is used only for emoji artwork, optional language keywords, and optional GitHub Releases update checks.
