@@ -1696,17 +1696,32 @@ sealed class SettingsWin : Window
                 Effect = new DropShadowEffect { Color = Color.FromRgb(0, 5, 20), BlurRadius = 38, ShadowDepth = 12, Direction = 270, Opacity = 0.18 + s.obShadow * 0.44 }, Margin = new Thickness(0, 0, 0, 10)
             };
         }
-        FrameworkElement Compose(UIElement[] left, UIElement[]? right = null)
+        FrameworkElement Compose(UIElement[] left, UIElement[]? right = null, bool alignLast = false)
         {
             if (!glass)
             {
                 var p = new StackPanel { Margin = new Thickness(18, 9, 18, 14) }; foreach (var g in left) p.Children.Add(g); if (right != null) foreach (var g in right) p.Children.Add(g); return p;
             }
             StackPanel Col(params UIElement[] groups) { var c = new StackPanel(); foreach (var g in groups) c.Children.Add(GlassCard(g)); return c; }
+            // Equal-height variant: the last card in each column sits in a star row. Both columns are arranged to the
+            // taller column's height, so the last card in the shorter column (its backdrop) stretches to the same bottom line.
+            Grid AlignedCol(params UIElement[] groups)
+            {
+                var c = new Grid();
+                for (int i = 0; i < groups.Length; i++)
+                {
+                    c.RowDefinitions.Add(new RowDefinition { Height = i == groups.Length - 1 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+                    var card = GlassCard(groups[i]); if (i == groups.Length - 1) card.VerticalAlignment = VerticalAlignment.Stretch;
+                    Grid.SetRow(card, i); c.Children.Add(card);
+                }
+                return c;
+            }
             var grid = new Grid();
+            grid.VerticalAlignment = VerticalAlignment.Top;   // keep two-column grids at their natural height (the aligned variant then stretches only to the taller column)
             if (right == null || right.Length == 0) { grid.Children.Add(Col(left)); return grid; }
             grid.ColumnDefinitions.Add(new ColumnDefinition()); grid.ColumnDefinitions.Add(new ColumnDefinition());
-            var l = Col(left); l.Margin = new Thickness(0, 0, 6, 0); var r = Col(right); r.Margin = new Thickness(6, 0, 0, 0);
+            FrameworkElement l = alignLast ? AlignedCol(left) : Col(left); FrameworkElement r = alignLast ? AlignedCol(right) : Col(right);
+            l.Margin = new Thickness(0, 0, 6, 0); r.Margin = new Thickness(6, 0, 0, 0);
             Grid.SetColumn(l, 0); Grid.SetColumn(r, 1); grid.Children.Add(l); grid.Children.Add(r); return grid;
         }
         Grid TwoCols(IEnumerable<FrameworkElement> items)
@@ -1728,14 +1743,14 @@ sealed class SettingsWin : Window
         // ── 1. Appearance: theme, glass, emoji appearance and a compact About card ──
         var apLook = Group();
         Head(apLook, "Theme & glass");
-        FillThemes(); themeBox.SelectionChanged += (_, _) => { if (loading || themeBox.SelectedItem == null) return; s.theme = (string)themeBox.SelectedItem; Changed(false); };
-        Row(apLook, "Theme", themeBox);
-        Row(apLook, "Settings theme", Combo(new[] { "Glass · onboarding style", "Classic · simple menu" }, new[] { "glass", "classic" }, s.settingsStyle, v =>
+        Row(apLook, "Settings Theme", Combo(new[] { "Glass · onboarding style", "Classic · simple menu" }, new[] { "glass", "classic" }, s.settingsStyle, v =>
         {
             if (s.settingsStyle == v) return;
             s.settingsStyle = v; s.Save();
             Dispatcher.BeginInvoke(new Action(() => { try { Close(); } catch { } Program.OpenSettings(); }));
         }));
+        FillThemes(); themeBox.SelectionChanged += (_, _) => { if (loading || themeBox.SelectedItem == null) return; s.theme = (string)themeBox.SelectedItem; Changed(false); };
+        Row(apLook, "Theme", themeBox);
         engineBox = Combo(new[] { "Theme default", "Real blur · Acrylic", "Real blur · Classic (Aero)", "Fake glass (smooth corners)" }, new[] { "theme", "acrylic", "blur", "fake" }, s.engine, v => s.engine = v);
         Row(apLook, "Glass engine", engineBox);
         Row(apLook, "Corner radius", Slide(0, 28, s.corner, v => s.corner = v, " px"));
@@ -1801,7 +1816,7 @@ sealed class SettingsWin : Window
             mini.Children.Add(new TextBlock { Text = "Emoji art: Noto Emoji · Twemoji. Search keywords: Unicode CLDR.", Opacity = 0.58, FontSize = 11, Margin = new Thickness(0, 4, 0, 0) });
             apAbout.Children.Add(new Border { Child = mini, Background = new SolidColorBrush(Color.FromRgb(0xF5, 0xF8, 0xFC)), BorderBrush = new SolidColorBrush(Color.FromRgb(0xDD, 0xE5, 0xEF)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(9, 7, 9, 7), Margin = new Thickness(0, 1, 0, 0) });
         }
-        AddTab("Appearance", Compose(new UIElement[] { apLook, apEmoji }, new UIElement[] { apToneSec, apAbout }));
+        AddTab("Appearance", Compose(new UIElement[] { apLook, apEmoji }, new UIElement[] { apToneSec, apAbout }, true));
 
         // ── 2. Preferences: opening, inserting, startup and extras (skin tones now live in Appearance) ──
         var gOpen = new StackPanel();
@@ -2154,19 +2169,18 @@ sealed class SettingsWin : Window
             var backdrop = new LiquidBackdrop(s, internalBg, true);   // same veil + gloss as onboarding; never any stars or animation in Settings
             var layers = new Grid(); layers.Children.Add(backdrop);
 
-            // Slim title bar: smaller orb + wordmark, 5px top margin, and caption buttons only 24px tall.
-            var header = new Grid { Margin = new Thickness(22, 5, 13, 0) };
-            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); header.ColumnDefinitions.Add(new ColumnDefinition());
+            // Slim title bar: smaller orb + wordmark. The Windows 10 style caption group is separate so it can hug the top/right edges.
+            var header = new Grid { Margin = new Thickness(22, 5, 122, 0) };
             var brand = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             if (UiAssets.Orb is ImageSource orbSource) { var orbImage = new Image { Source = orbSource, Width = 26, Height = 26, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, Effect = new DropShadowEffect { Color = Color.FromRgb(0, 8, 26), BlurRadius = 10, ShadowDepth = 3, Direction = 270, Opacity = 0.45 } }; RenderOptions.SetBitmapScalingMode(orbImage, BitmapScalingMode.HighQuality); brand.Children.Add(orbImage); }
             brand.Children.Add(new PearlText("Emoji Picker", 22, s, false, true) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-7, 0, -7, 0) });
             brand.Children.Add(new TextBlock { Text = "Settings", FontSize = 11.5, Opacity = 0.6, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) });
             header.Children.Add(brand);
-            var captionBar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            var captionBar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
             var minBtn = new GlassCaptionButton(CaptionGlyph.Minimize); minBtn.Click += (_, _) => WindowState = WindowState.Minimized;
-            var closeBtn = new GlassCaptionButton(CaptionGlyph.Close); closeBtn.Click += (_, _) => Close(); closeBtn.Margin = new Thickness(2, 0, 0, 0);
-            captionBar.Children.Add(minBtn); captionBar.Children.Add(closeBtn);
-            Grid.SetColumn(captionBar, 1); header.Children.Add(captionBar);
+            var maxBtn = new GlassCaptionButton(CaptionGlyph.Maximize);   // greyed out and not pressable
+            var closeBtn = new GlassCaptionButton(CaptionGlyph.Close); closeBtn.Click += (_, _) => Close();
+            captionBar.Children.Add(minBtn); captionBar.Children.Add(maxBtn); captionBar.Children.Add(closeBtn);
 
             glassTabs = new GlassTabStrip(); glassTabs.SetTabs(tabs.Items.Cast<TabItem>().Select(ti => ti.Header?.ToString() ?? ""), tabs.SelectedIndex);
             glassTabs.Selected += i => { if (i >= 0 && i < tabs.Items.Count && tabs.SelectedIndex != i) tabs.SelectedIndex = i; };
@@ -2178,6 +2192,7 @@ sealed class SettingsWin : Window
             chrome.RowDefinitions.Add(new RowDefinition());                              // selected tab
             chrome.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // footer
             Grid.SetRow(header, 0); chrome.Children.Add(header);
+            Grid.SetRow(captionBar, 0); chrome.Children.Add(captionBar);
             var tabBar = new Border { Child = glassTabs, Padding = new Thickness(22, 0, 22, 0) }; Grid.SetRow(tabBar, 1); chrome.Children.Add(tabBar);
             Grid.SetRow(tabs, 2); chrome.Children.Add(tabs);
             Grid.SetRow(foot, 3); chrome.Children.Add(foot);
@@ -2189,6 +2204,8 @@ sealed class SettingsWin : Window
                 if (e.ChangedButton != MouseButton.Left || e.ButtonState != MouseButtonState.Pressed) return;
                 double bandBottom = chrome.RowDefinitions[0].ActualHeight + chrome.RowDefinitions[1].ActualHeight;
                 if (e.GetPosition(chrome).Y > bandBottom) return;
+                var cp = e.GetPosition(captionBar);
+                if (cp.X >= 0 && cp.Y >= 0 && cp.X < captionBar.ActualWidth && cp.Y < captionBar.ActualHeight) return;   // includes disabled Maximize: swallow, never drag
                 for (DependencyObject? d = e.OriginalSource as DependencyObject; d != null && d != chrome; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
                     if (d is System.Windows.Controls.Primitives.ButtonBase) return;
                 try { DragMove(); } catch { }
@@ -3347,6 +3364,9 @@ sealed class GlassTabButton : Button
     protected override void OnRender(DrawingContext dc)
     {
         double w = ActualWidth, h = ActualHeight; if (w <= 0 || h <= 0) return; var r = new Rect(0, 0, w, h); bool hot = IsMouseOver, pressed = IsPressed;
+        // Always paint the full pill as a hit-test surface, even when it is neither active nor hovered. Otherwise only
+        // the text glyphs (or an already-hovered pill) are hit-testable, making the hitbox feel one-directional/broken.
+        dc.DrawRoundedRectangle(Brushes.Transparent, null, r, 7, 7);
         if (active || hot || pressed)
         {
             byte fa = active ? (byte)52 : (byte)(pressed ? 46 : 26);
@@ -3383,61 +3403,86 @@ sealed class GlassTabStrip : StackPanel
     public void SetSelected(int index) { for (int i = 0; i < buttons.Count; i++) buttons[i].SetActive(i == index); }
 }
 
-// Windows 7 / Frutiger Aero inspired caption buttons: a glossy red Close button with a softly glowing X and a
-// cool glass Minimize button with a glowing bar. Hover brightens the glass and its halo via a coloured drop-shadow.
-enum CaptionGlyph { Minimize, Close }
+// Windows 10 style caption group with the app's glass language kept: minimal white line glyphs on transparent
+// cells at rest. Hover/press gives Minimize a light frosted-glass backdrop and Close a red glass backdrop; Maximize
+// is permanently greyed out, disabled and never highlights. Buttons touch and hug the top-right window edge.
+enum CaptionGlyph { Minimize, Maximize, Close }
 
 sealed class GlassCaptionButton : Button
 {
     readonly CaptionGlyph glyph; readonly DropShadowEffect glow;
     public GlassCaptionButton(CaptionGlyph glyph)
     {
-        this.glyph = glyph; Width = 30; Height = 24; Cursor = Cursors.Hand; Focusable = true; Background = Brushes.Transparent; BorderThickness = new Thickness(0); Padding = new Thickness(0);
+        this.glyph = glyph; Width = 38; Height = 28; Cursor = Cursors.Hand; Focusable = true; Background = Brushes.Transparent; BorderThickness = new Thickness(0); Padding = new Thickness(0);
         Template = new ControlTemplate(typeof(Button)); FocusVisualStyle = null; RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
-        System.Windows.Automation.AutomationProperties.SetName(this, glyph == CaptionGlyph.Close ? "Close" : "Minimize");
-        ToolTip = glyph == CaptionGlyph.Close ? "Close" : "Minimize";
-        glow = new DropShadowEffect { Color = glyph == CaptionGlyph.Close ? Color.FromRgb(255, 86, 64) : Color.FromRgb(105, 185, 255), BlurRadius = 11, ShadowDepth = 0, Direction = 0, Opacity = 0.22 };
+        System.Windows.Automation.AutomationProperties.SetName(this, glyph == CaptionGlyph.Close ? "Close" : glyph == CaptionGlyph.Maximize ? "Maximize" : "Minimize");
+        ToolTip = glyph == CaptionGlyph.Close ? "Close" : glyph == CaptionGlyph.Maximize ? "Maximize (not available)" : "Minimize";
+        glow = new DropShadowEffect { Color = glyph == CaptionGlyph.Close ? Color.FromRgb(255, 68, 74) : Color.FromRgb(168, 210, 255), BlurRadius = 10, ShadowDepth = 0, Direction = 0, Opacity = 0 };
         Effect = glow;
-        MouseEnter += (_, _) => AnimateGlow(0.70); MouseLeave += (_, _) => AnimateGlow(0.22); IsEnabledChanged += (_, _) => InvalidateVisual();
+        if (glyph == CaptionGlyph.Maximize) { IsEnabled = false; Focusable = false; Cursor = Cursors.Arrow; }
+        MouseEnter += (_, _) => { SetGlow(glyph == CaptionGlyph.Close ? 0.50 : glyph == CaptionGlyph.Minimize ? 0.24 : 0); InvalidateVisual(); };
+        MouseLeave += (_, _) => { SetGlow(0); InvalidateVisual(); };
+        IsEnabledChanged += (_, _) => { glow.BeginAnimation(DropShadowEffect.OpacityProperty, null); glow.Opacity = 0; InvalidateVisual(); };
         PreviewMouseLeftButtonDown += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(InvalidateVisual));
         PreviewMouseLeftButtonUp += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(InvalidateVisual));
     }
-    void AnimateGlow(double to) { glow.BeginAnimation(DropShadowEffect.OpacityProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(150)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } }); InvalidateVisual(); }
-    protected override Size MeasureOverride(Size constraint) => new Size(30, 24);
+    void SetGlow(double to) { if (!IsEnabled) return; glow.BeginAnimation(DropShadowEffect.OpacityProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(130)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } }); }
+    protected override Size MeasureOverride(Size constraint) => new Size(38, 28);
     protected override void OnRender(DrawingContext dc)
     {
-        double w = ActualWidth, h = ActualHeight; if (w <= 0 || h <= 0) return; bool hot = IsMouseOver, pressed = IsPressed;
-        var r = new Rect(0.6, 0.6, w - 1.2, h - 1.2); const double rad = 4;
-        if (glyph == CaptionGlyph.Close)
+        double w = ActualWidth, h = ActualHeight; if (w <= 0 || h <= 0) return;
+        bool enabled = IsEnabled, isClose = glyph == CaptionGlyph.Close, hot = IsMouseOver && enabled, pressed = IsPressed && enabled;
+        // Full-cell hit surface in every state: without it only the drawn icon glyph would register hover.
+        dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));
+        if (hot || pressed)
         {
-            Color top = pressed ? Color.FromArgb(255, 165, 46, 34) : hot ? Color.FromArgb(255, 238, 108, 82) : Color.FromArgb(215, 196, 76, 62);
-            Color bot = pressed ? Color.FromArgb(255, 112, 20, 14) : hot ? Color.FromArgb(255, 192, 42, 28) : Color.FromArgb(230, 128, 38, 28);
-            dc.DrawRoundedRectangle(new LinearGradientBrush(top, bot, 90), null, r, rad, rad);
-            dc.PushClip(new RectangleGeometry(r, rad, rad));
-            dc.DrawRectangle(new LinearGradientBrush(Color.FromArgb(hot ? (byte)160 : (byte)105, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90), null, new Rect(0, 0, w, h * 0.52));
-            dc.Pop();
-            dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(hot ? (byte)240 : (byte)160, 255, 218, 204)), 0.9), r, rad, rad);
-            double cx = w / 2, cy = h / 2, k = 3.7; double[] widths = hot ? new[] { 6.2, 4.2, 2.7 } : new[] { 5.0, 3.4, 2.2 }; byte[] alphas = hot ? new byte[] { 70, 110, 150 } : new byte[] { 32, 52, 75 };
-            for (int i = 0; i < 3; i++)
+            Geometry shape = new RectangleGeometry(new Rect(0, 0, w, h), 3, 3);
+            if (isClose)
             {
-                var halo = new Pen(new SolidColorBrush(Color.FromArgb(alphas[i], 255, 246, 232)), widths[i]) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-                dc.DrawLine(halo, new Point(cx - k, cy - k), new Point(cx + k, cy + k)); dc.DrawLine(halo, new Point(cx + k, cy - k), new Point(cx - k, cy + k));
+                // Windows 10 style red hover backdrop, rendered as glossy red glass with a faint top sheen.
+                Color top = pressed ? Color.FromArgb(250, 242, 78, 88) : Color.FromArgb(250, 235, 43, 58);
+                Color bot = pressed ? Color.FromArgb(250, 228, 44, 59) : Color.FromArgb(250, 200, 15, 35);
+                dc.DrawGeometry(new LinearGradientBrush(top, bot, 90), null, shape);
+                dc.PushClip(shape);
+                dc.DrawRectangle(new LinearGradientBrush(Color.FromArgb(70, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90), null, new Rect(0, 0, w, h * 0.50));
+                dc.Pop();
+                dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(125, 255, 205, 205)), 0.9), shape);
             }
-            var pen = new Pen(new SolidColorBrush(Color.FromArgb(255, 255, 252, 244)), 1.65) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            else
+            {
+                // Light frosted-glass backdrop for Minimize (and only Minimize — Maximize is disabled).
+                Color top = pressed ? Color.FromArgb(128, 255, 255, 255) : Color.FromArgb(92, 255, 255, 255);
+                Color bot = pressed ? Color.FromArgb(82, 255, 255, 255) : Color.FromArgb(48, 255, 255, 255);
+                dc.DrawGeometry(new LinearGradientBrush(top, bot, 90), null, shape);
+                dc.PushClip(shape);
+                dc.DrawRectangle(new LinearGradientBrush(Color.FromArgb(pressed ? (byte)60 : (byte)36, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90), null, new Rect(0, 0, w, h * 0.50));
+                dc.Pop();
+                dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(pressed ? (byte)160 : (byte)100, 255, 255, 255)), 0.9), shape);
+            }
+        }
+        double cx = w / 2, cy = h / 2;
+        Color icon = enabled ? Color.FromArgb(246, 255, 255, 255) : Color.FromArgb(92, 255, 255, 255);   // Maximize is noticeably greyed out
+        Color shadow = Color.FromArgb(enabled ? (byte)80 : (byte)0, 0, 0, 0);
+        if (isClose)
+        {
+            double k = 4.4;
+            var shPen = new Pen(new SolidColorBrush(shadow), 1.6) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            var pen = new Pen(new SolidColorBrush(icon), 1.25) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            dc.DrawLine(shPen, new Point(cx - k + 0.4, cy - k + 0.5), new Point(cx + k + 0.4, cy + k + 0.5)); dc.DrawLine(shPen, new Point(cx + k + 0.4, cy - k + 0.5), new Point(cx - k + 0.4, cy + k + 0.5));
             dc.DrawLine(pen, new Point(cx - k, cy - k), new Point(cx + k, cy + k)); dc.DrawLine(pen, new Point(cx + k, cy - k), new Point(cx - k, cy + k));
+        }
+        else if (glyph == CaptionGlyph.Minimize)
+        {
+            var bar = new Rect(cx - 5.5, cy + 2.2, 11, 1.25);
+            dc.DrawRoundedRectangle(new SolidColorBrush(shadow), null, new Rect(bar.X + 0.4, bar.Y + 0.6, bar.Width, bar.Height), 0.6, 0.6);
+            dc.DrawRoundedRectangle(new SolidColorBrush(icon), null, bar, 0.6, 0.6);
         }
         else
         {
-            Color top = pressed ? Color.FromArgb(180, 45, 100, 160) : hot ? Color.FromArgb(150, 86, 162, 236) : Color.FromArgb(48, 255, 255, 255);
-            Color bot = pressed ? Color.FromArgb(170, 30, 72, 122) : hot ? Color.FromArgb(145, 46, 112, 190) : Color.FromArgb(22, 255, 255, 255);
-            dc.DrawRoundedRectangle(new LinearGradientBrush(top, bot, 90), null, r, rad, rad);
-            dc.PushClip(new RectangleGeometry(r, rad, rad));
-            dc.DrawRectangle(new LinearGradientBrush(Color.FromArgb(hot ? (byte)120 : (byte)75, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90), null, new Rect(0, 0, w, h * 0.52));
-            dc.Pop();
-            dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(hot ? (byte)205 : (byte)108, 255, 255, 255)), 0.9), r, rad, rad);
-            double bw = 10.5, bh = 2.3; var bar = new Rect((w - bw) / 2, h / 2 + 0.4, bw, bh);
-            for (int i = 2; i >= 1; i--) dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(hot ? (byte)(26 * i) : (byte)(18 * i), 255, 255, 255)), null, new Rect(bar.X - i * 1.4, bar.Y - i * 0.8, bar.Width + i * 2.8, bar.Height + i * 1.6), bar.Height / 2 + i * 0.8, bar.Height / 2 + i * 0.8);
-            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(hot ? (byte)255 : (byte)234, 255, 255, 255)), null, bar, 1.15, 1.15);
+            var sq = new Rect(cx - 4.7, cy - 4.6, 9.4, 9.2);
+            var shPen = new Pen(new SolidColorBrush(shadow), 1.65) { LineJoin = PenLineJoin.Miter };
+            var pen = new Pen(new SolidColorBrush(icon), 1.15) { LineJoin = PenLineJoin.Miter };
+            dc.DrawRectangle(null, shPen, new Rect(sq.X + 0.3, sq.Y + 0.4, sq.Width, sq.Height)); dc.DrawRectangle(null, pen, sq);
         }
     }
 }
@@ -3767,7 +3812,7 @@ static class Program
 {
     public static Settings S = new(); public static Db D = new(); public static Recents R = new(24); public static Favs F = new(); public static Branding B = new();
     public static Popup P = null!; public static SettingsWin? SettingsWindow; public static Window? Tour;
-    public static System.Windows.Forms.NotifyIcon? Tray; public const string AppVersion = "5.2.0";
+    public static System.Windows.Forms.NotifyIcon? Tray; public const string AppVersion = "5.3.0";
     public static UpdateWin? UpdateWindow; static DispatcherTimer? updateTimer; static bool updateChecking;
     static DispatcherTimer? saveT; const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
